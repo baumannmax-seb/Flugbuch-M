@@ -131,7 +131,7 @@ export default function Logbook({
               <button onClick={() => { onMenuClose(); newEntry(); }}>＋ Flug manuell eintragen</button>
               <button onClick={() => { onMenuClose(); setImporting(true); }}>⬇︎ Flugbuch importieren (CSV aus b4takeoff, Excel …)</button>
               <button onClick={() => { onMenuClose(); setTrackImport(true); }}>🛰 GPS-Track importieren (Flightradar24, GPX, KML, IGC)</button>
-              <button disabled={!entries.length} onClick={() => { onMenuClose(); exportCsv(entries); }}>⬆︎ Exportieren als CSV</button>
+              <button disabled={!entries.length} onClick={() => { onMenuClose(); exportCsv(entries).catch((err) => alert('Export fehlgeschlagen: ' + (err as Error).message)); }}>⬆︎ Exportieren als CSV</button>
             </div>
           </div>
         </div>

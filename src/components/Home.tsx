@@ -20,6 +20,8 @@ export default function Home({
   onOpenEntry,
   onOpenMap,
   onOpenNav,
+  lastBackup,
+  onBackup,
 }: {
   entries: LogEntry[];
   settings: AppSettings;
@@ -29,6 +31,8 @@ export default function Home({
   onOpenEntry: (e: LogEntry) => void;
   onOpenMap: () => void;
   onOpenNav: () => void;
+  lastBackup: number | null;
+  onBackup: () => void;
 }) {
   const now = Date.now();
   const ac = defaultAircraft(settings);
@@ -53,8 +57,20 @@ export default function Home({
   const lastFlight = entries[0];
   const recent = entries.slice(0, 3);
 
+  // Backup-Erinnerung: noch nie gesichert, oder neue Flüge seit über 30 Tagen ungesichert
+  const unsaved = lastBackup == null ? entries.length : entries.filter((e) => e.createdAt > lastBackup).length;
+  const backupDue = !rec.active && unsaved > 0 && (lastBackup == null || now - lastBackup > 30 * DAY);
+
   return (
     <div className="fly-page home">
+      {backupDue && (
+        <div className="backup-hint" style={{ marginTop: 0, marginBottom: 8 }} role="status">
+          <span>
+            {lastBackup == null ? 'Noch kein Backup' : `Letztes Backup vor ${Math.floor((now - lastBackup) / DAY)} Tagen`} – {unsaved} {unsaved === 1 ? 'Flug ist' : 'Flüge sind'} nur auf diesem Gerät gespeichert.
+          </span>
+          <button onClick={onBackup}>Sichern</button>
+        </div>
+      )}
       <div className="home-art">
         <AircraftArt ac={ac ?? { reg: '', type: '' }} />
       </div>

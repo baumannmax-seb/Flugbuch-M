@@ -69,7 +69,8 @@ export default function FlyView({ recorder, rec, settings, onSettings, onOpenNav
           <button className="link" onClick={onShowLog}>Im Flugbuch ansehen</button>
         </div>
       )}
-      {rec.snap && !rec.savedEntryId && rec.snap.takeoffs === 0 && <div className="err">Letzte Aufzeichnung enthielt keinen Start – kein Eintrag angelegt.</div>}
+      {rec.error && <div className="err" role="alert">{rec.error}</div>}
+      {rec.snap && !rec.savedEntryId && !rec.error && rec.snap.takeoffs === 0 && <div className="err">Letzte Aufzeichnung enthielt keinen Start – kein Eintrag angelegt.</div>}
 
       <p className="eyebrow" style={{ marginTop: 8 }}>Luftfahrzeug</p>
       <Hangar aircraft={settings.aircraft} value={reg} onChange={setReg} onAdd={() => setAdding(true)} />

@@ -1,13 +1,37 @@
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import type { LogEntry, Track } from './db';
 import { fmtDate, fmtTime } from './geo';
+import { isNative } from './native';
 
-function download(name: string, content: string, mime: string) {
+/**
+ * Datei an den Nutzer übergeben.
+ * - Native iOS-App: In WKWebView funktionieren <a download>-Links nicht. Datei wird daher in den
+ *   App-Cache geschrieben und über den iOS-Teilen-Dialog angeboten („In Dateien sichern“, AirDrop, Mail …).
+ * - Browser: klassischer Download.
+ * Gibt false zurück, wenn der Nutzer den Teilen-Dialog abgebrochen hat.
+ */
+export async function download(name: string, content: string, mime: string): Promise<boolean> {
+  name = name.replace(/[\\/:*?"<>|\s]+/g, '_');
+  if (isNative()) {
+    const { uri } = await Filesystem.writeFile({ path: name, data: content, directory: Directory.Cache, encoding: Encoding.UTF8 });
+    try {
+      await Share.share({ title: name, files: [uri] });
+      return true;
+    } catch (e) {
+      if (/cancel/i.test((e as Error)?.message ?? '')) return false;
+      throw e;
+    }
+  }
   const blob = new Blob([content], { type: mime });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
+  document.body.appendChild(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return true;
 }
 
 const COLS: [string, (e: LogEntry) => string | number][] = [
@@ -38,7 +62,7 @@ export function exportCsv(entries: LogEntry[]) {
   };
   const rows = [COLS.map((c) => c[0]).join(';'), ...[...entries].reverse().map((e) => COLS.map((c) => esc(c[1](e))).join(';'))];
   // BOM, damit Excel Umlaute korrekt liest
-  download(`flugbuch-${new Date().toISOString().slice(0, 10)}.csv`, '﻿' + rows.join('\n'), 'text/csv;charset=utf-8');
+  return download(`flugbuch-${new Date().toISOString().slice(0, 10)}.csv`, '﻿' + rows.join('\n'), 'text/csv;charset=utf-8');
 }
 
 export function exportGpx(entry: LogEntry, track: Track) {
@@ -55,9 +79,5 @@ ${wpts}
 ${pts}
 </trkseg></trk>
 </gpx>`;
-  download(`flug-${entry.from}-${entry.to}-${new Date(entry.date).toISOString().slice(0, 10)}.gpx`, gpx, 'application/gpx+xml');
-}
-
-export function exportBackup(data: unknown) {
-  download(`flugbuch-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
+  return download(`flug-${entry.from}-${entry.to}-${new Date(entry.date).toISOString().slice(0, 10)}.gpx`, gpx, 'application/gpx+xml');
 }
