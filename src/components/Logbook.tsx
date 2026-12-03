@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { LogEntry } from '../lib/db';
 import { fmtDate, fmtDuration, fmtTime } from '../lib/geo';
 import { exportCsv } from '../lib/export';
+import { entryMinutes, flightTime, totals } from '../lib/stats';
+import { parts } from '../lib/time';
 import type { AppSettings } from '../lib/settings';
 import EntryForm, { emptyEntry } from './EntryForm';
 import CsvImportSheet from './CsvImportSheet';
@@ -46,10 +48,10 @@ export default function Logbook({
   const [importing, setImporting] = useState(false);
   const [trackImport, setTrackImport] = useState(false);
 
-  const totalMin = entries.reduce((s, e) => s + e.flightMin, 0);
-  const totalLdg = entries.reduce((s, e) => s + e.landings, 0);
+  const basis = settings.logbook.timeBasis;
+  const total = totals(entries, basis);
   const s = q.trim().toLowerCase();
-  const list = s ? entries.filter((e) => [e.from, e.to, e.aircraftReg, e.aircraftType, e.remarks, e.pic, e.instructor ?? '', e.student ?? '', fmtDate(e.date)].join(' ').toLowerCase().includes(s)) : entries;
+  const list = s ? entries.filter((e) => [e.from, e.to, e.aircraftReg, e.aircraftType, e.remarks, e.pic, e.instructor ?? '', e.student ?? '', fmtDate(flightTime(e))].join(' ').toLowerCase().includes(s)) : entries;
   const newEntry = () => setEdit({ entry: emptyEntry(settings), isNew: true });
 
   let lastMonth = '';
@@ -59,9 +61,9 @@ export default function Logbook({
       {/* Kennzahlen erst ab dem ersten Flug – der Leer-Zustand bleibt ruhig */}
       {entries.length > 0 && (
         <div className="kpis">
-          <div className="kpi"><div className="v">{fmtDuration(totalMin * 60000)}</div><div className="l">Flugstunden</div></div>
-          <div className="kpi"><div className="v">{entries.length}</div><div className="l">Flüge</div></div>
-          <div className="kpi"><div className="v">{totalLdg}</div><div className="l">Landungen</div></div>
+          <div className="kpi"><div className="v">{fmtDuration(total.min * 60000)}</div><div className="l">Flugstunden</div></div>
+          <div className="kpi"><div className="v">{total.n}</div><div className="l">Flüge</div></div>
+          <div className="kpi"><div className="v">{total.ldg}</div><div className="l">Landungen</div></div>
         </div>
       )}
 
@@ -88,8 +90,8 @@ export default function Logbook({
           <input style={{ margin: '4px 0 4px' }} placeholder="Suchen – Platz, Kennzeichen, Fluglehrer …" value={q} onChange={(e) => setQ(e.target.value)} />
           {list.length === 0 && <p className="muted center">Nichts gefunden.</p>}
           {list.map((e) => {
-            const d = new Date(e.date);
-            const m = `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+            const d = parts(flightTime(e));
+            const m = `${MONTHS[d.m]} ${d.y}`;
             const head = m !== lastMonth ? m : null;
             lastMonth = m;
             const sim = e.remarks.startsWith('SIMULATION');
@@ -101,11 +103,12 @@ export default function Logbook({
                     {e.from || '?'} → {e.to || '?'}
                     {e.source === 'gps' && <span className={`badge ${sim ? 'sim' : ''}`}>{sim ? 'SIM' : 'GPS'}</span>}
                   </div>
-                  <div className="time">{fmtDuration(e.flightMin * 60000)}</div>
+                  <div className="time">{fmtDuration(entryMinutes(e, basis) * 60000)}</div>
                   <div className="meta">
-                    {fmtDate(e.date)} · {fmtTime(e.takeoff)}–{fmtTime(e.landing)} · {e.aircraftReg || '—'}
+                    {fmtDate(flightTime(e))} · {fmtTime(e.takeoff)}–{fmtTime(e.landing)} · {e.aircraftReg || '—'}
                     {e.role === 'DUAL' && ` · mit ${e.instructor || 'FI'}`}
                     {e.role === 'FI' && ` · als FI${e.student ? ` (${e.student})` : ''}`}
+                    {e.role === 'PAX' && ' · Mitflug (zählt nicht)'}
                   </div>
                   <div className="meta" style={{ textAlign: 'right' }}>
                     {e.landings} Ldg{e.touchAndGos ? ` · ${e.touchAndGos} T&G` : ''}
@@ -149,6 +152,7 @@ export default function Logbook({
         <CsvImportSheet
           existing={entries}
           defaultPic={settings.pilotName}
+          defaultUtc={settings.logbook.utc}
           onClose={(imported) => {
             setImporting(false);
             if (imported) onChange();

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { db, uid } from '../lib/db';
-import type { AppSettings, AircraftCfg } from '../lib/settings';
+import { CLASS_LABEL, type AircraftClass, type AppSettings, type AircraftCfg } from '../lib/settings';
+import { classFromReg } from '../lib/stats';
 import AircraftArt, { ARTWORK, artFor } from './AircraftArt';
 
 /** Einstellungen: Luftfahrzeuge (mit Bildauswahl) und Fluglehrer */
@@ -59,6 +60,15 @@ export function AircraftSettings({ settings, onChange }: { settings: AppSettings
                 </div>
                 <input value={a.type} placeholder="Muster" onChange={(e) => setAc(a, { type: e.target.value })} />
               </div>
+              <label style={{ flex: '0 0 46%' }}>
+                <span className="small muted">Klasse</span>
+                <select value={a.cls ?? ''} onChange={(e) => setAc(a, { cls: (e.target.value || undefined) as AircraftClass | undefined })}>
+                  <option value="">automatisch ({classFromReg(a.reg)})</option>
+                  {(Object.keys(CLASS_LABEL) as AircraftClass[]).map((c) => (
+                    <option key={c} value={c}>{CLASS_LABEL[c]}</option>
+                  ))}
+                </select>
+              </label>
             </div>
             <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
               <button className="link" style={{ flex: '0 0 auto' }} onClick={() => setPicking(a)}>Bild wählen</button>

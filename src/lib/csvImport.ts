@@ -259,7 +259,7 @@ export interface ImportResult {
   skipped: { row: number; reason: string }[];
 }
 
-export function buildEntries(p: ParsedCsv, map: Mapping, opts: { durationUnit: 'auto' | 'h' | 'min'; defaultPic: string }): ImportResult {
+export function buildEntries(p: ParsedCsv, map: Mapping, opts: { durationUnit: 'auto' | 'h' | 'min'; defaultPic: string; utc?: boolean }): ImportResult {
   const entries: LogEntry[] = [];
   const skipped: ImportResult['skipped'] = [];
   const get = (r: string[], k: FieldKey) => (map[k] !== undefined ? r[map[k]!] ?? '' : '');
@@ -272,9 +272,12 @@ export function buildEntries(p: ParsedCsv, map: Mapping, opts: { durationUnit: '
       if (r.filter(Boolean).length > 2) skipped.push({ row: rowNo, reason: `kein gültiges Datum („${get(r, 'date')}“)` });
       return;
     }
+    // Kalendertag aus der Datei; Uhrzeiten als UTC oder Ortszeit (je nach Auswahl beim Import)
+    const day = opts.utc ? Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12) : date.getTime();
     const at = (k: FieldKey) => {
       const min = parseClock(get(r, k));
       if (min == null) return null;
+      if (opts.utc) return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), Math.floor(min / 60), min % 60);
       const d = new Date(date);
       d.setHours(Math.floor(min / 60), min % 60, 0, 0);
       return d.getTime();
@@ -306,7 +309,7 @@ export function buildEntries(p: ParsedCsv, map: Mapping, opts: { durationUnit: '
 
     entries.push({
       id: uid(),
-      date: date.getTime(),
+      date: day,
       aircraftReg: get(r, 'aircraftReg').toUpperCase(),
       aircraftType: get(r, 'aircraftType'),
       from: get(r, 'from').toUpperCase(),

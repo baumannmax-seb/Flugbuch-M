@@ -44,16 +44,8 @@ export function fmtDuration(ms: number): string {
   return `${h}:${String(m).padStart(2, '0')}`;
 }
 
-export function fmtTime(t: number | undefined | null): string {
-  if (!t) return '–';
-  const d = new Date(t);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-export function fmtDate(t: number): string {
-  const d = new Date(t);
-  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
-}
+// Datum/Uhrzeit: siehe time.ts (UTC oder Ortszeit je nach Einstellung)
+export { fmtDate, fmtTime } from './time';
 
 export function pad3(deg: number): string {
   return String(Math.round(deg) % 360).padStart(3, '0');

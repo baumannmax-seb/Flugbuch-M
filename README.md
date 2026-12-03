@@ -20,7 +20,7 @@ Touch-and-Go und Full-Stop** – ohne etwas tippen zu müssen – und einem **Vo
 | **Karten** | Grundkarte OpenTopoMap / OpenStreetMap / eigene XYZ-URL, **openAIP-Overlay** (Lufträume, Plätze, Frequenzen – eigener kostenloser API-Key), **Offline-Karten aus MBTiles** (Import aus der Dateien-App, danach ohne Internet nutzbar; transparente Karten automatisch als Overlay, deckende als Grundkarte; über die höchste Zoomstufe wird hochskaliert) |
 | **openflightmaps (OFMX)** | **Direkt-Download** der aktuellen OFM-Daten (AIRAC automatisch, z. B. Deutschland: 1169 **veröffentlichte Platzrunden** mit Höhe und Pistenzuordnung, 671 An-/Abflug-/Transitrouten und Warteverfahren als Linien – `<Prc>` aus `isolated/ofmx_xx.xml`; das offizielle ZIP und die `.ofmx`-Datei enthalten sie nicht), alternativ Datei-Import, exakte Pistenschwellen, Platzrundenrichtung je Piste, **VFR-Meldepunkte** (Pflicht/Bedarf) auf der Karte und im Platzblatt, Frequenzen mit Rufzeichen, Platzhinweise und Telefon. Streaming-Parser, auch für große Regionen. Gültigkeit (AIRAC) wird angezeigt |
 | **openAIP-Platzrundenrichtung** | Mit openAIP-Key wird beim Öffnen eines Platzes `runways[].turnDirection` (0 rechts, 1 links, 2 beides) abgefragt und lokal gespeichert; dient als Richtung für die schematische Platzrunde, wo OFM keine Platzrunde hat |
-| **Auswertung** | Gesamtstunden, Flüge, Landungen, Passagiermitnahme (3 Landungen / 90 Tage), letzte 24 Monate, nach Luftfahrzeug und Jahr |
+| **Auswertung** | Gesamtstunden nach EASA-Definition (Blockzeit, umschaltbar auf Start–Landung), Mitflüge zählen nicht mit, Passagiermitnahme je Klasse (UL/SEP/TMG/MEP: 3 Starts und Landungen in 90 Tagen als PIC oder in Schulung, mit Ablaufdatum), Erfahrung für die Verlängerung (12/24 Monate, PIC- und Lehrerzeit), nach Luftfahrzeug und Jahr. Zeiten wahlweise in UTC (Standard) oder Ortszeit, Plausibilitätsprüfung und Flüge über Mitternacht im Eintragsformular |
 | **Simulator** | Spielt an einem beliebigen Platz eine Platzrunde mit Touch-and-Go + Full-Stop ab (Zeitraffer bis 30×) – zum Testen am Schreibtisch |
 | **Daten** | Alles lokal auf dem Gerät (IndexedDB), offlinefähig, Backup-Export/-Import als JSON |
 
@@ -55,7 +55,7 @@ npm run build    # Produktions-Build nach dist/
 
 Auf dem iPhone mit echtem GPS: GPS im Browser funktioniert nur über **HTTPS**. Am einfachsten über
 GitHub Pages – der Workflow `.github/workflows/pages.yml` ist schon da:
-1. Branch nach `main` mergen
+1. Änderungen in den Standard-Branch des Repos mergen (der Workflow veröffentlicht automatisch von dort)
 2. Repo → *Settings → Pages → Source: GitHub Actions*
 3. URL in Safari öffnen → Teilen → **„Zum Home-Bildschirm“** → startet dann im Vollbild wie eine App
 

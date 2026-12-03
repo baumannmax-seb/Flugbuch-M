@@ -2,37 +2,24 @@ import type { AppSettings } from '../lib/settings';
 import AircraftArt from './AircraftArt';
 import type { LogEntry } from '../lib/db';
 import { fmtDate, fmtDuration } from '../lib/geo';
+import { asPilot, classesInUse, entryMinutes, experience, flightTime, paxCurrency, totals } from '../lib/stats';
+import { CLASS_LABEL } from '../lib/settings';
+import { yearOf } from '../lib/time';
 
-const DAY = 86400000;
+const h = (min: number) => fmtDuration(min * 60000);
 
 export default function Stats({ entries, settings }: { entries: LogEntry[]; settings: AppSettings }) {
   const now = Date.now();
-  const sum = (l: LogEntry[]) => ({ min: l.reduce((s, e) => s + e.flightMin, 0), ldg: l.reduce((s, e) => s + e.landings, 0), n: l.length });
-
-  // Passagierberechtigung: 3 Starts & Landungen in den letzten 90 Tagen (FCL.060 / UL analog)
-  const last90 = entries.filter((e) => now - e.date <= 90 * DAY);
-  const ldg90 = sum(last90).ldg;
-  // für den Ablauf: drittletzte Landung bestimmen
-  const byDate = [...entries].sort((a, b) => b.date - a.date);
-  let acc = 0;
-  let thirdDate: number | null = null;
-  for (const e of byDate) {
-    acc += e.landings;
-    if (acc >= 3) {
-      thirdDate = e.date;
-      break;
-    }
-  }
-  const paxUntil = thirdDate ? thirdDate + 90 * DAY : null;
-
-  // 24 Monate (z.B. Klassenberechtigung SEP / LAPL: 12 h, 12 Ldg in 24 Mon. – Hinweis, keine Rechtsberatung)
-  const last24m = sum(entries.filter((e) => now - e.date <= 730 * DAY));
+  const basis = settings.logbook.timeBasis;
+  const sum = (l: LogEntry[]) => totals(l, basis);
+  const own = entries.filter(asPilot);
+  const classes = classesInUse(entries, settings);
 
   const byReg = new Map<string, LogEntry[]>();
-  for (const e of entries) byReg.set(e.aircraftReg, [...(byReg.get(e.aircraftReg) ?? []), e]);
+  for (const e of own) byReg.set(e.aircraftReg, [...(byReg.get(e.aircraftReg) ?? []), e]);
   const byYear = new Map<number, LogEntry[]>();
-  for (const e of entries) {
-    const y = new Date(e.date).getFullYear();
+  for (const e of own) {
+    const y = yearOf(flightTime(e));
     byYear.set(y, [...(byYear.get(y) ?? []), e]);
   }
   const total = sum(entries);
@@ -40,7 +27,7 @@ export default function Stats({ entries, settings }: { entries: LogEntry[]; sett
   return (
     <div className="stats-grid">
       <div className="kpis">
-        <div className="kpi"><div className="v">{fmtDuration(total.min * 60000)}</div><div className="l">Gesamt h</div></div>
+        <div className="kpi"><div className="v">{h(total.min)}</div><div className="l">Gesamt h</div></div>
         <div className="kpi"><div className="v">{total.n}</div><div className="l">Flüge</div></div>
         <div className="kpi"><div className="v">{total.ldg}</div><div className="l">Landungen</div></div>
       </div>
@@ -53,7 +40,7 @@ export default function Stats({ entries, settings }: { entries: LogEntry[]; sett
             .map(([reg, l]) => {
               const s = sum(l);
               const ac = settings.aircraft.find((a) => a.reg === reg) ?? { reg, type: l[0]?.aircraftType ?? '' };
-              const last = Math.max(...l.map((e) => e.date));
+              const last = Math.max(...l.map(flightTime));
               return (
                 <div key={reg || '–'} className="hangar-stat">
                   <AircraftArt ac={ac} small />
@@ -62,7 +49,7 @@ export default function Stats({ entries, settings }: { entries: LogEntry[]; sett
                     <span className="type">{ac.type}</span>
                   </div>
                   <div className="hangar-nums">
-                    <div><b>{fmtDuration(s.min * 60000)}</b><span>Stunden</span></div>
+                    <div><b>{h(s.min)}</b><span>Stunden</span></div>
                     <div><b>{s.n}</b><span>Flüge</span></div>
                     <div><b>{s.ldg}</b><span>Landungen</span></div>
                   </div>
@@ -85,8 +72,10 @@ export default function Stats({ entries, settings }: { entries: LogEntry[]; sett
                 ['PAX', 'Mitflug'],
               ] as const
             ).map(([k, label]) => {
-              const s = sum(entries.filter((e) => e.role === k));
-              return s.n ? <tr key={k}><td>{label}</td><td>{s.n} Flüge</td><td>{fmtDuration(s.min * 60000)}</td></tr> : null;
+              const l = entries.filter((e) => e.role === k);
+              // Mitflüge zählen nicht in die eigenen Summen – hier trotzdem ausweisen
+              const s = k === 'PAX' ? { n: l.length, min: l.reduce((a, e) => a + entryMinutes(e, basis), 0) } : sum(l);
+              return s.n ? <tr key={k}><td>{label}</td><td>{s.n} {s.n === 1 ? "Flug" : "Flüge"}</td><td>{h(s.min)}</td></tr> : null;
             })}
           </tbody>
         </table>
@@ -94,18 +83,53 @@ export default function Stats({ entries, settings }: { entries: LogEntry[]; sett
 
       <div className="card">
         <h2>Passagiermitnahme (90 Tage)</h2>
-        <p style={{ margin: 0, fontSize: 18 }} className={ldg90 >= 3 ? 'status-ok' : 'status-bad'}>
-          {ldg90 >= 3 ? '✓' : '✗'} {ldg90} Landungen in 90 Tagen (min. 3)
+        <div className="paxlist">
+          {classes.length === 0 && <p className="muted" style={{ margin: 0 }}>Noch keine eigenen Flüge.</p>}
+          {classes.map((c) => {
+            const p = paxCurrency(entries, settings, c, now);
+            return (
+              <div key={c} className={`fact ${p.ok ? (p.soon ? 'warn' : 'ok') : 'bad'}`}>
+                <span className="dot" />
+                <div>
+                  <b>{CLASS_LABEL[c]}</b>
+                  <span>
+                    {p.ok ? `gültig bis ${fmtDate(p.validUntil!)}` : 'derzeit keine Fluggäste'} · {p.ldg90} Starts/Landungen in 90 Tagen (min. 3)
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className="small muted" style={{ marginBottom: 0 }}>
+          Gezählt werden Flüge als PIC und Schulungsflüge, getrennt nach Klasse – nicht Mitflüge und nicht Flüge als Fluglehrer. Jede Landung zählt als ein Start und eine Landung.
         </p>
-        {paxUntil && ldg90 >= 3 && <p className="small muted" style={{ marginBottom: 0 }}>gültig bis ca. {fmtDate(paxUntil)}</p>}
       </div>
 
       <div className="card">
-        <h2>Letzte 24 Monate</h2>
-        <p style={{ margin: 0 }}>
-          {fmtDuration(last24m.min * 60000)} h · {last24m.ldg} Landungen · {last24m.n} Flüge
+        <h2>Erfahrung für die Verlängerung</h2>
+        <table className="stats">
+          <thead><tr><th>Klasse</th><th>Zeitraum</th><th>Stunden</th><th>davon PIC</th><th>mit FI</th><th>Ldg</th></tr></thead>
+          <tbody>
+            {classes.flatMap((c) =>
+              ([12, 24] as const).map((mo) => {
+                const x = experience(entries, settings, mo === 12 ? 365 : 730, c, now);
+                return (
+                  <tr key={c + mo}>
+                    <td>{c}</td>
+                    <td>{mo} Mon.</td>
+                    <td>{h(x.min)}</td>
+                    <td>{h(x.picMin)}</td>
+                    <td>{h(x.dualMin)}</td>
+                    <td>{x.ldg}</td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+        <p className="small muted" style={{ marginBottom: 0 }}>
+          Zur Orientierung, z. B. SEP: 12 h (davon 6 h PIC), 12 Starts und Landungen und 1 h mit Lehrer in den 12 Monaten vor Ablauf; LAPL/UL: über 24 Monate. Maßgeblich sind deine Lizenz und die geltenden Vorschriften.
         </p>
-        <p className="small muted" style={{ marginBottom: 0 }}>Hilfreich für Verlängerung nach Erfahrung. Bitte Anforderungen deiner Lizenz prüfen.</p>
       </div>
 
       <div className="card">
@@ -115,7 +139,7 @@ export default function Stats({ entries, settings }: { entries: LogEntry[]; sett
           <tbody>
             {[...byYear.entries()].sort((a, b) => b[0] - a[0]).map(([y, l]) => {
               const s = sum(l);
-              return <tr key={y}><td>{y}</td><td>{s.n}</td><td>{s.ldg}</td><td>{fmtDuration(s.min * 60000)}</td></tr>;
+              return <tr key={y}><td>{y}</td><td>{s.n}</td><td>{s.ldg}</td><td>{h(s.min)}</td></tr>;
             })}
           </tbody>
         </table>

@@ -2,6 +2,7 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import type { LogEntry, Track } from './db';
 import { fmtDate, fmtTime } from './geo';
+import { tzLabel } from './time';
 import { isNative } from './native';
 
 /**
@@ -34,16 +35,16 @@ export async function download(name: string, content: string, mime: string): Pro
   return true;
 }
 
-const COLS: [string, (e: LogEntry) => string | number][] = [
-  ['Datum', (e) => fmtDate(e.date)],
+const COLS = (): [string, (e: LogEntry) => string | number][] => [
+  [`Datum (${tzLabel()})`, (e) => fmtDate(e.date)],
   ['Kennzeichen', (e) => e.aircraftReg],
   ['Muster', (e) => e.aircraftType],
   ['Von', (e) => e.from],
   ['Nach', (e) => e.to],
-  ['Off-Block', (e) => fmtTime(e.offBlock)],
-  ['Start', (e) => fmtTime(e.takeoff)],
-  ['Landung', (e) => fmtTime(e.landing)],
-  ['On-Block', (e) => fmtTime(e.onBlock)],
+  [`Off-Block (${tzLabel()})`, (e) => fmtTime(e.offBlock)],
+  [`Start (${tzLabel()})`, (e) => fmtTime(e.takeoff)],
+  [`Landung (${tzLabel()})`, (e) => fmtTime(e.landing)],
+  [`On-Block (${tzLabel()})`, (e) => fmtTime(e.onBlock)],
   ['Flugzeit (min)', (e) => e.flightMin],
   ['Blockzeit (min)', (e) => e.blockMin],
   ['Landungen', (e) => e.landings],
@@ -60,7 +61,8 @@ export function exportCsv(entries: LogEntry[]) {
     const s = String(v ?? '');
     return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const rows = [COLS.map((c) => c[0]).join(';'), ...[...entries].reverse().map((e) => COLS.map((c) => esc(c[1](e))).join(';'))];
+  const cols = COLS();
+  const rows = [cols.map((c) => c[0]).join(';'), ...[...entries].reverse().map((e) => cols.map((c) => esc(c[1](e))).join(';'))];
   // BOM, damit Excel Umlaute korrekt liest
   return download(`flugbuch-${new Date().toISOString().slice(0, 10)}.csv`, '﻿' + rows.join('\n'), 'text/csv;charset=utf-8');
 }
