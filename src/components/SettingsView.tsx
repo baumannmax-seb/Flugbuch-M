@@ -82,7 +82,7 @@ export default function SettingsView({
             </div>
           </div>
         </div>
-        <p className="small muted" style={{ marginBottom: 0 }}>Im Navi kannst du auch direkt auf GS bzw. ALT tippen, um umzuschalten.</p>
+        <p className="small muted" style={{ marginBottom: 0 }}>Gilt für Navi, Karte und Erkennungs-Schwellen. Im Navi bewusst nicht per Antippen umschaltbar, damit sich im Flug nichts versehentlich verstellt.</p>
       </div>
 
       <div className="card">

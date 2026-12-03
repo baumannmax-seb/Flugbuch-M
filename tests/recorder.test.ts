@@ -53,3 +53,30 @@ describe('Recorder – Speichern', () => {
     expect(r.state.savedEntryId).not.toBeNull();
   });
 });
+
+describe('Recorder – laufende Sicherung', () => {
+  it('sichert nur neue Punkte in Abschnitten und setzt sie nach einem Neustart wieder zusammen', async () => {
+    const r = new Recorder(() => DEFAULT_APP_SETTINGS, () => {});
+    r.start('gps');
+    const feed = (r as unknown as { onPoint: (p: GpsPoint) => void }).onPoint.bind(r);
+    const pts = buildScenario(50, 8.5, 400, 250, Date.UTC(2026, 5, 1, 10)).slice(0, 400);
+    for (const p of pts) {
+      feed(p);
+      await new Promise((res) => setTimeout(res, 0)); // Schreibvorgänge abschließen lassen
+    }
+    await new Promise((res) => setTimeout(res, 20));
+    const keys = (await db.kvKeys()).filter((k) => k.startsWith('activeChunk:'));
+    expect(keys.length).toBeGreaterThan(10);
+    // kein Abschnitt enthält den ganzen Track
+    for (const k of keys) expect((await db.get<GpsPoint[]>(k))!.length).toBeLessThan(20);
+
+    // „Absturz“: neue Instanz stellt die Aufzeichnung wieder her
+    const r2 = new Recorder(() => DEFAULT_APP_SETTINGS, () => {});
+    await r2.restore();
+    expect(r2.state.active).toBe(true);
+    expect(r2.state.points.length).toBeGreaterThan(pts.length - 12);
+    expect(r2.state.points.map((p) => p.t)).toEqual(pts.slice(0, r2.state.points.length).map((p) => p.t));
+    await r2.stop();
+    expect((await db.kvKeys()).filter((k) => k.startsWith('activeChunk:') || k === 'activeSession')).toEqual([]);
+  });
+});

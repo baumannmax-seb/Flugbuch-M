@@ -8,14 +8,14 @@ import type { Recorder, RecorderState } from '../lib/recorder';
 import type { AppSettings } from '../lib/settings';
 import type { GpsPoint } from '../lib/flightDetector';
 import { bearing, distance, fmtDuration, FT_PER_M, KT_PER_MS, NM_IN_M, pad3 } from '../lib/geo';
-import { getAirfieldsSync, nearestAirfield, type Airfield } from '../lib/airfields';
+import { airfieldsInBounds, getAirfieldsSync, nearestAirfield, type Airfield } from '../lib/airfields';
 import { applyLayers, baseSources, overlaySources } from './tiles';
 import { listMbtiles, type MbtilesMeta } from '../lib/mbtiles';
 import AirfieldSearch from './AirfieldSearch';
 import AirfieldSheet from './AirfieldSheet';
 import { keepScreenOn, watchLocation } from '../lib/native';
 import { altLabel, altUnit, altVal, distText, speedUnit, speedVal, vsText } from '../lib/units';
-import { circuitPath, effectiveCircuit, getDetailsSync, getFieldData, listFieldsWithCircuits, loadDetails, runwayEnds } from '../lib/airfieldDetails';
+import { circuitPath, effectiveCircuit, getDetailsSync, getFieldData, isGliderSite, isLandable, listFieldsWithCircuits, loadDetails, longestRunwayM, runwayEnds } from '../lib/airfieldDetails';
 
 const PHASE_TXT = { GROUND: 'AM BODEN', AIRBORNE: 'IN DER LUFT', ROLLOUT: 'AUSROLLEN' } as const;
 
@@ -31,6 +31,7 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
   const fieldLayerRef = useRef<L.LayerGroup | null>(null);
   const circuitLayerRef = useRef<L.LayerGroup | null>(null);
   const drawnPts = useRef(0);
+  const redrawFieldsRef = useRef<() => void>(() => {});
 
   const [follow, setFollow] = useState(true);
   const [trackUp, setTrackUp] = useState(false);
@@ -49,10 +50,10 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
   unitsRef.current = u;
   const showRef = useRef(settings.mapShow);
   showRef.current = settings.mapShow;
-  // Beschriftungen der Karte bei Einheitenwechsel neu zeichnen
+  // Beschriftungen der Karte bei Einheiten- oder Anzeigewechsel neu zeichnen
   useEffect(() => {
-    mapRef.current?.fire('moveend');
-  }, [u.alt, u.speed, settings.mapShow.circuits, settings.mapShow.routes, settings.mapShow.rps]);
+    redrawFieldsRef.current();
+  }, [u.alt, settings.mapShow.circuits, settings.mapShow.routes, settings.mapShow.rps]);
   const firstFix = useRef(false);
 
   // Position: aus laufender Aufzeichnung oder eigener GPS-Abfrage (Navi ohne Aufzeichnung)
@@ -107,52 +108,58 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
     circuitLayerRef.current = L.layerGroup().addTo(map);
     fieldLayerRef.current = L.layerGroup().addTo(map);
     map.on('dragstart', () => setFollow(false));
-    const drawFields = () => {
-      const g = fieldLayerRef.current!;
-      g.clearLayers();
-      if (map.getZoom() < 8) return;
-      const b = map.getBounds().pad(0.2);
-      const z = map.getZoom();
-      for (const f of getAirfieldsSync()) {
-        if (!b.contains([f.lat, f.lon])) continue;
-        // Pisten ab Zoom 11 (aus Flugplatzdetails)
-        if (z >= 11) {
-          for (const r of getDetailsSync(f.icao)?.runways ?? []) {
-            const e = runwayEnds(f, r);
-            if (!e) continue;
-            const w = Math.max(4, Math.min(14, (r.widthFt * 0.3048 * 2 ** (z - 12)) / 9));
-            L.polyline([e.a, e.b], { color: /GR|TURF/i.test(r.surface) ? '#66bb6a' : '#eceff1', weight: w, opacity: 0.9, interactive: false, dashArray: e.approx ? '6 4' : undefined }).addTo(g);
-          }
+    /**
+     * Flugplätze (mit Pisten, Verfahren, Meldepunkten) zeichnen – inkrementell: Beim Mitschwenken der Karte
+     * (jede Sekunde im Folge-Modus) werden nur neu sichtbare Plätze ergänzt und weit entfernte entfernt.
+     * Komplett neu gezeichnet wird nur, wenn sich Zoom, Einheiten oder Anzeige-Optionen ändern.
+     */
+    const drawn = new Map<string, { f: Airfield; layers: L.Layer[] }>();
+    let drawnKey = '';
+    const clearDrawn = () => {
+      fieldLayerRef.current!.clearLayers();
+      drawn.clear();
+    };
+    const fieldLayers = (f: Airfield, z: number): L.Layer[] => {
+      const out: L.Layer[] = [];
+      // Pisten ab Zoom 11 (aus Flugplatzdetails)
+      if (z >= 11) {
+        for (const r of getDetailsSync(f.icao)?.runways ?? []) {
+          const e = runwayEnds(f, r);
+          if (!e) continue;
+          const w = Math.max(4, Math.min(14, (r.widthFt * 0.3048 * 2 ** (z - 12)) / 9));
+          out.push(L.polyline([e.a, e.b], { color: /GR|TURF/i.test(r.surface) ? '#66bb6a' : '#eceff1', weight: w, opacity: 0.9, interactive: false, dashArray: e.approx ? '6 4' : undefined }));
         }
-        // Veröffentlichte Platzrunden und An-/Abflugrouten (openflightmaps) ab Zoom 10
-        if (z >= 10) {
-          for (const p of getDetailsSync(f.icao)?.procs ?? []) {
-            if (p.usage === 'HELICOPTER') continue;
-            const circ = p.kind === 'circuit';
-            if (circ ? !showRef.current.circuits : !showRef.current.routes) continue;
-            const style: L.PolylineOptions =
-              p.kind === 'circuit'
-                ? { color: '#ffab00', weight: 3 }
-                : p.kind === 'transit'
-                  ? { color: '#b388ff', weight: 2, dashArray: '4 6' }
-                  : p.kind === 'hold'
-                    ? { color: '#e040fb', weight: 2, dashArray: '2 5' }
-                    : { color: '#e040fb', weight: 2.5, dashArray: '8 6' };
-            L.polyline(p.coords, { ...style, opacity: 0.95, interactive: false }).addTo(g);
-            if ((circ && z >= 11) || z >= 13) {
-              const mid = p.coords[Math.floor(p.coords.length / 2)];
-              const alt = p.alt ? ' · ' + altLabel(p.alt, unitsRef.current) : '';
-              const label = circ ? `${f.icao} ${p.name}${p.rwys?.length ? ' (' + p.rwys.join('/') + ')' : ''}${alt}` : `${p.name}${alt}`;
+      }
+      // Veröffentlichte Platzrunden und An-/Abflugrouten (openflightmaps) ab Zoom 10
+      if (z >= 10) {
+        for (const p of getDetailsSync(f.icao)?.procs ?? []) {
+          if (p.usage === 'HELICOPTER') continue;
+          const circ = p.kind === 'circuit';
+          if (circ ? !showRef.current.circuits : !showRef.current.routes) continue;
+          const style: L.PolylineOptions =
+            p.kind === 'circuit'
+              ? { color: '#ffab00', weight: 3 }
+              : p.kind === 'transit'
+                ? { color: '#b388ff', weight: 2, dashArray: '4 6' }
+                : p.kind === 'hold'
+                  ? { color: '#e040fb', weight: 2, dashArray: '2 5' }
+                  : { color: '#e040fb', weight: 2.5, dashArray: '8 6' };
+          out.push(L.polyline(p.coords, { ...style, opacity: 0.95, interactive: false }));
+          if ((circ && z >= 11) || z >= 13) {
+            const mid = p.coords[Math.floor(p.coords.length / 2)];
+            const alt = p.alt ? ' · ' + altLabel(p.alt, unitsRef.current) : '';
+            const label = circ ? `${f.icao} ${p.name}${p.rwys?.length ? ' (' + p.rwys.join('/') + ')' : ''}${alt}` : `${p.name}${alt}`;
+            out.push(
               L.marker(mid, {
                 interactive: false,
                 icon: L.divIcon({ className: circ ? 'circuit-label' : 'circuit-label route', html: label, iconSize: [200, 20], iconAnchor: [100, 10] }),
-              }).addTo(g);
-            }
+              })
+            );
           }
         }
-        // VFR-Meldepunkte (openflightmaps) ab Zoom 10
-        if (z >= 10) {
-          for (const p of showRef.current.rps ? getDetailsSync(f.icao)?.rps ?? [] : []) {
+        // VFR-Meldepunkte (openflightmaps)
+        for (const p of showRef.current.rps ? getDetailsSync(f.icao)?.rps ?? [] : []) {
+          out.push(
             L.marker([p.lat, p.lon], {
               interactive: false,
               icon: L.divIcon({
@@ -161,20 +168,59 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
                 iconSize: [14, 14],
                 iconAnchor: [7, 9],
               }),
-            }).addTo(g);
-          }
+            })
+          );
         }
-        // großes, unsichtbares Tippziel + sichtbarer Kreis
-        L.circleMarker([f.lat, f.lon], { radius: 18, stroke: false, fillOpacity: 0, bubblingMouseEvents: false })
-          .on('click', () => setSelField(f))
-          .addTo(g);
-        L.circleMarker([f.lat, f.lon], { radius: 6, color: '#00e5ff', weight: 2, fillColor: '#0b1d33', fillOpacity: 0.9, interactive: false })
-          .bindTooltip(f.icao, { permanent: z >= 10, direction: 'right', className: 'af-label' })
-          .addTo(g);
+      }
+      // großes, unsichtbares Tippziel + sichtbarer Kreis
+      out.push(L.circleMarker([f.lat, f.lon], { radius: 18, stroke: false, fillOpacity: 0, bubblingMouseEvents: false }).on('click', () => setSelField(f)));
+      // Beschriftung: Kennung; OurAirports-Ersatzkennungen (z.B. „DE-0215“) durch den Namen ersetzen
+      const label = /^[A-Z]{2}-\d+$/.test(f.icao) ? f.name.replace(/ (Glider |Ultralight |UL-)?(Airfield|Airstrip|Field|Flugplatz|Landeplatz)$/i, '') : f.icao;
+      out.push(
+        L.circleMarker([f.lat, f.lon], { radius: 6, color: '#00e5ff', weight: 2, fillColor: '#0b1d33', fillOpacity: 0.9, interactive: false }).bindTooltip(label, {
+          permanent: z >= 10,
+          direction: 'right',
+          className: 'af-label',
+        })
+      );
+      return out;
+    };
+    const drawFields = () => {
+      const g = fieldLayerRef.current!;
+      const z = map.getZoom();
+      if (z < 8) {
+        if (drawn.size) clearDrawn();
+        drawnKey = '';
+        return;
+      }
+      const key = `${z}|${unitsRef.current.alt}|${showRef.current.circuits}|${showRef.current.routes}|${showRef.current.rps}`;
+      if (key !== drawnKey) {
+        clearDrawn();
+        drawnKey = key;
+      }
+      const vis = map.getBounds().pad(0.3);
+      const keep = map.getBounds().pad(1.5);
+      // weit außerhalb liegende Plätze entfernen
+      for (const [icao, d] of drawn) {
+        if (!keep.contains([d.f.lat, d.f.lon])) {
+          d.layers.forEach((l) => g.removeLayer(l));
+          drawn.delete(icao);
+        }
+      }
+      // neu sichtbare ergänzen
+      for (const f of airfieldsInBounds(vis.getSouth(), vis.getWest(), vis.getNorth(), vis.getEast())) {
+        if (drawn.has(f.icao)) continue;
+        const layers = fieldLayers(f, z);
+        layers.forEach((l) => l.addTo(g));
+        drawn.set(f.icao, { f, layers });
       }
     };
+    redrawFieldsRef.current = () => {
+      drawnKey = '';
+      drawFields();
+    };
     loadDetails().then(drawFields);
-    map.on('moveend zoomend', drawFields);
+    map.on('moveend', drawFields);
     drawFields();
     mapRef.current = map;
     drawnPts.current = 0;
@@ -192,7 +238,9 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
   useEffect(() => {
     if (!mapRef.current || !mbt) return;
     return applyLayers(mapRef.current, settings, mbt, settings.mapLayer, settings.overlays);
-  }, [mbt, settings]);
+    // nur bei Änderungen an den Kartenquellen neu laden – nicht bei Einheiten, Anzeige-Optionen o.ä.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mbt, settings.mapLayer, settings.overlays.join('|'), settings.openAipKey, settings.openAipUrl, settings.customUrl, settings.customName]);
 
   // Schematische Platzrunden: für Plätze mit gewählter Landerichtung
   useEffect(() => {
@@ -280,7 +328,9 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
   }, [rec.snap]);
 
   // Nächster Flugplatz
-  const near = pos ? nearestAirfield(pos.lat, pos.lon) : null;
+  // nur Plätze, auf denen man landen kann (keine Gleitschirm-/Heli-/Ballonplätze, Piste ≥ ~250 m wo bekannt)
+  const near = pos ? nearestAirfield(pos.lat, pos.lon, Infinity, isLandable) : null;
+  const nearInfo = near ? [isGliderSite(near.field) ? 'Segelfluggelände' : '', longestRunwayM(near.field) ? `${longestRunwayM(near.field)} m` : ''].filter(Boolean).join(' · ') : '';
   const dtoInfo =
     pos && dto
       ? (() => {
@@ -301,15 +351,15 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
       </div>
 
       <div className="inst-top">
-        {/* Antippen schaltet die Einheit um (kt ↔ km/h, ft ↔ m) */}
-        <button className="inst" onClick={() => onSettings({ ...settings, units: { ...u, speed: u.speed === 'kt' ? 'kmh' : 'kt' } })}>
+        {/* Einheiten bewusst nicht per Antippen umschaltbar (versehentliches Umschalten in Turbulenz) – siehe Einstellungen */}
+        <div className="inst">
           <div className="l">GS</div>
           <div className="v">{Math.round(speedVal(gsKt, u))}<span className="u">{speedUnit(u)}</span></div>
-        </button>
-        <button className="inst" onClick={() => onSettings({ ...settings, units: { ...u, alt: u.alt === 'ft' ? 'm' : 'ft' } })}>
+        </div>
+        <div className="inst">
           <div className="l">ALT (GPS)</div>
           <div className="v">{altFt != null ? (u.alt === 'm' ? Math.round(altVal(altFt, u)) : Math.round(altFt / 10) * 10) : '–'}<span className="u">{altUnit(u)}</span></div>
-        </button>
+        </div>
         <div className="inst"><div className="l">VS</div><div className="v">{rec.active ? vsText(vs, u).v : '–'}<span className="u">{vsText(vs, u).unit}</span></div></div>
         <div className="inst"><div className="l">TRK</div><div className="v">{gsKt > 3 ? pad3(trk) : '–'}<span className="u">°</span></div></div>
       </div>
@@ -360,6 +410,7 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
           {near && (
             <div className="muted">
               Nächster: <b style={{ color: 'var(--text)' }}>{near.field.icao}</b> {pad3(bearing(pos!.lat, pos!.lon, near.field.lat, near.field.lon))}° {distText(near.dist, u)}
+              {nearInfo && <span className="small"> · {nearInfo}</span>}
             </div>
           )}
         </div>

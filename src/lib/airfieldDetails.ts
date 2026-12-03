@@ -169,6 +169,36 @@ export function runwayEnds(f: Airfield, r: Runway): { a: [number, number]; b: [n
   return { a, b, hdg, approx: true };
 }
 
+// ---------- Eignung für NRST (nächster Landeplatz) ----------
+
+/** Gelände, auf denen ein Motorflugzeug/UL nicht landen kann oder darf (Name aus OurAirports/OFM) */
+const NOT_LANDABLE = /paraglid|gleitschirm|hängegleiter|hang ?glid|heli(port|pad)|hubschrauber|balloon|ballon|model|modell|seaplane|wasserflug|water aerodrome|closed|geschlossen/i;
+/** Mindestlänge der längsten Piste, wenn bekannt (≈ 250 m) */
+const MIN_RWY_FT = 820;
+
+/**
+ * Für NRST / Direct-To zum nächsten Platz geeignet? Ausgeschlossen: Gleitschirm-, Heli-, Ballon-,
+ * Modell- und Wasserflugplätze sowie Plätze mit bekannter Piste unter ~250 m.
+ * Segelfluggelände bleiben drin (für Notfälle oft besser als ein Acker), werden aber gekennzeichnet.
+ */
+const landableCache = new Map<string, boolean>();
+export function isLandable(f: Airfield): boolean {
+  const key = f.icao + '|' + f.name;
+  let ok = landableCache.get(key);
+  if (ok === undefined) {
+    const longest = raw || ofmxMeta() ? longestRunwayM(f) : 0;
+    ok = !NOT_LANDABLE.test(f.name) && (longest === 0 || longest * 3.28084 >= MIN_RWY_FT);
+    // erst cachen, wenn die Platzdetails geladen sind
+    if (raw) landableCache.set(key, ok);
+  }
+  return ok;
+}
+
+export const isGliderSite = (f: Airfield) => /glider|segelflug/i.test(f.name);
+
+/** Längste Piste in m (0 = unbekannt) */
+export const longestRunwayM = (f: Airfield) => Math.round(Math.max(0, ...(getDetailsSync(f.icao)?.runways ?? []).map((r) => r.lengthFt || 0)) * 0.3048);
+
 // ---------- Nutzereinstellungen pro Platz ----------
 
 export interface CircuitCfg {
