@@ -7,7 +7,22 @@ export interface AircraftCfg {
   type: string;
   /** Zeichnung (z.B. 'wt9'), 'custom:<id>' für eigenes Foto, 'none' oder leer = automatisch */
   image?: string;
+  /** Klasse für Gültigkeiten (Passagiere, Verlängerung); leer = aus dem Kennzeichen abgeleitet */
+  cls?: AircraftClass;
 }
+
+/** Luftfahrzeugklasse: UL, einmotorig (SEP), Motorsegler (TMG), mehrmotorig (MEP) */
+export type AircraftClass = 'UL' | 'SEP' | 'TMG' | 'MEP';
+export const CLASS_LABEL: Record<AircraftClass, string> = { UL: 'UL', SEP: 'SEP (Flugzeug)', TMG: 'TMG (Motorsegler)', MEP: 'MEP (mehrmotorig)' };
+
+/** Flugbuch-Regeln */
+export interface LogbookCfg {
+  /** Was als „Flugzeit“ in Summen zählt: Blockzeit (EASA FCL.010: erstes Rollen bis Stillstand) oder Start bis Landung */
+  timeBasis: 'block' | 'airborne';
+  /** Zeiten in UTC (EASA-Standard) oder Ortszeit anzeigen und eingeben */
+  utc: boolean;
+}
+export const DEFAULT_LOGBOOK: LogbookCfg = { timeBasis: 'block', utc: true };
 
 export interface Instructor {
   name: string;
@@ -35,6 +50,7 @@ export interface AppSettings {
   units: Units;
   /** Was die Karte zeigt (im Navi über 🗺 umschaltbar) */
   mapShow: MapShow;
+  logbook: LogbookCfg;
 }
 
 export interface MapShow {
@@ -60,11 +76,12 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   theme: 'auto',
   units: { ...DEFAULT_UNITS },
   mapShow: { circuits: true, routes: true, rps: true },
+  logbook: { ...DEFAULT_LOGBOOK },
 };
 
 export async function loadSettings(): Promise<AppSettings> {
   const s = await db.get<AppSettings>('settings');
-  return { ...DEFAULT_APP_SETTINGS, ...s, detector: { ...DEFAULT_SETTINGS, ...(s?.detector ?? {}) }, units: { ...DEFAULT_UNITS, ...(s?.units ?? {}) }, mapShow: { ...DEFAULT_MAP_SHOW, ...(s?.mapShow ?? {}) } };
+  return { ...DEFAULT_APP_SETTINGS, ...s, detector: { ...DEFAULT_SETTINGS, ...(s?.detector ?? {}) }, units: { ...DEFAULT_UNITS, ...(s?.units ?? {}) }, mapShow: { ...DEFAULT_MAP_SHOW, ...(s?.mapShow ?? {}) }, logbook: { ...DEFAULT_LOGBOOK, ...(s?.logbook ?? {}) } };
 }
 
 export function saveSettings(s: AppSettings) {

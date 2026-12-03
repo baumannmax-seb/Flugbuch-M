@@ -93,6 +93,26 @@ export default function SettingsView({
         </label>
       </div>
 
+      <div className="card">
+        <h2>Flugbuch</h2>
+        <div className="small muted" style={{ marginBottom: 6 }}>Flugzeit in Summen und Auswertung</div>
+        <div className="chips">
+          <button className={settings.logbook.timeBasis === 'block' ? 'on' : ''} onClick={() => onChange({ ...settings, logbook: { ...settings.logbook, timeBasis: 'block' } })}>Blockzeit (EASA)</button>
+          <button className={settings.logbook.timeBasis === 'airborne' ? 'on' : ''} onClick={() => onChange({ ...settings, logbook: { ...settings.logbook, timeBasis: 'airborne' } })}>Start bis Landung</button>
+        </div>
+        <p className="small muted">
+          Nach EASA (FCL.010) zählt bei Flugzeugen die Zeit vom ersten Rollen zum Start bis zum Stillstand nach der Landung. Fehlt bei einem Flug die Blockzeit, wird die Zeit Start–Landung genommen.
+        </p>
+        <div className="small muted" style={{ marginBottom: 6 }}>Uhrzeiten</div>
+        <div className="chips">
+          <button className={settings.logbook.utc ? 'on' : ''} onClick={() => onChange({ ...settings, logbook: { ...settings.logbook, utc: true } })}>UTC</button>
+          <button className={!settings.logbook.utc ? 'on' : ''} onClick={() => onChange({ ...settings, logbook: { ...settings.logbook, utc: false } })}>Ortszeit</button>
+        </div>
+        <p className="small muted" style={{ marginBottom: 0 }}>
+          Flugbücher werden üblicherweise in UTC geführt. Gilt für Anzeige, Eingabe und CSV-Export – gespeicherte Flüge bleiben unverändert, nur die Darstellung wechselt.
+        </p>
+      </div>
+
       <AircraftSettings settings={settings} onChange={onChange} />
       <InstructorSettings settings={settings} onChange={onChange} />
 

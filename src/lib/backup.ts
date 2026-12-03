@@ -170,6 +170,7 @@ export async function restoreBackup(p: ParsedBackup, current: AppSettings, mode:
     detector: { ...current.detector, ...(s.detector ?? {}) },
     units: { ...current.units, ...(s.units ?? {}) },
     mapShow: { ...current.mapShow, ...(s.mapShow ?? {}) },
+    logbook: { ...current.logbook, ...(s.logbook ?? {}) },
     openAipKey: s.openAipKey || current.openAipKey,
   };
 }

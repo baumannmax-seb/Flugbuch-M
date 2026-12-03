@@ -6,29 +6,14 @@ import type { AppSettings } from '../lib/settings';
 import TrackMap from './TrackMap';
 import AircraftArt from './AircraftArt';
 import InstructorPicker from './InstructorPicker';
-
-const toDateInput = (t: number) => {
-  const d = new Date(t);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-const toTimeInput = (t: number | null) => {
-  if (!t) return '';
-  const d = new Date(t);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
-const combine = (date: number, hhmm: string): number | null => {
-  if (!hhmm) return null;
-  const [h, m] = hhmm.split(':').map(Number);
-  const d = new Date(date);
-  d.setHours(h, m, 0, 0);
-  return d.getTime();
-};
+import { checkEntry, setClock, shiftToDate } from '../lib/entryCheck';
+import { dateFromInput, parts, toDateInput, toTimeInput, tzLabel } from '../lib/time';
 
 export function emptyEntry(settings: AppSettings): LogEntry {
   const ac = settings.aircraft.find((a) => a.reg === settings.defaultAircraft);
   return {
     id: uid(),
-    date: Date.now(),
+    date: dateFromInput(toDateInput(Date.now())) ?? Date.now(),
     aircraftReg: ac?.reg ?? '',
     aircraftType: ac?.type ?? '',
     from: '',
@@ -71,25 +56,23 @@ export default function EntryForm({ initial, settings, isNew = false, onClose }:
 
   const set = <K extends keyof LogEntry>(k: K, v: LogEntry[K]) => setE((p) => ({ ...p, [k]: v }));
 
-  const setTime = (k: 'offBlock' | 'takeoff' | 'landing' | 'onBlock', v: string) => {
-    setE((p) => {
-      const n = { ...p, [k]: combine(p.date, v) };
-      if (n.takeoff && n.landing) n.flightMin = Math.max(0, Math.round((n.landing - n.takeoff) / 60000));
-      if (n.offBlock && n.onBlock) n.blockMin = Math.max(0, Math.round((n.onBlock - n.offBlock) / 60000));
-      return n;
-    });
-  };
+  // Uhrzeiten über Mitternacht werden automatisch auf den Folgetag gelegt (siehe entryCheck.ts)
+  const setTime = (k: 'offBlock' | 'takeoff' | 'landing' | 'onBlock', v: string) => setE((p) => setClock(p, k, v));
 
   const setDate = (v: string) => {
-    const [y, m, d] = v.split('-').map(Number);
-    const shift = (t: number | null) => {
-      if (!t) return t;
-      const x = new Date(t);
-      x.setFullYear(y, m - 1, d);
-      return x.getTime();
-    };
-    setE((p) => ({ ...p, date: new Date(y, m - 1, d, 12).getTime(), offBlock: shift(p.offBlock), takeoff: shift(p.takeoff), landing: shift(p.landing), onBlock: shift(p.onBlock) }));
+    const d = dateFromInput(v);
+    if (d != null) setE((p) => shiftToDate(p, d));
   };
+
+  /** „+1“ anzeigen, wenn eine Uhrzeit am Folgetag liegt */
+  const nextDay = (t: number | null) => {
+    if (t == null) return false;
+    const a = parts(e.date);
+    const b = parts(t);
+    return b.y * 400 + b.m * 32 + b.d > a.y * 400 + a.m * 32 + a.d;
+  };
+  const tz = tzLabel();
+  const warnings = checkEntry(e);
 
   const save = async () => {
     try {
@@ -161,10 +144,20 @@ export default function EntryForm({ initial, settings, isNew = false, onClose }:
           </label>
         </div>
         <div className="grid2 grid4-wide">
-          <label>Off-Block<input type="time" value={toTimeInput(e.offBlock)} onChange={(ev) => setTime('offBlock', ev.target.value)} /></label>
-          <label>Start<input type="time" value={toTimeInput(e.takeoff)} onChange={(ev) => setTime('takeoff', ev.target.value)} /></label>
-          <label>Landung<input type="time" value={toTimeInput(e.landing)} onChange={(ev) => setTime('landing', ev.target.value)} /></label>
-          <label>On-Block<input type="time" value={toTimeInput(e.onBlock)} onChange={(ev) => setTime('onBlock', ev.target.value)} /></label>
+          {(
+            [
+              ['offBlock', 'Off-Block'],
+              ['takeoff', 'Start'],
+              ['landing', 'Landung'],
+              ['onBlock', 'On-Block'],
+            ] as const
+          ).map(([k, label]) => (
+            <label key={k}>
+              {label} <span className="muted small">{tz}</span>
+              {nextDay(e[k]) && <span className="badge" title="Folgetag">+1</span>}
+              <input type="time" value={toTimeInput(e[k])} onChange={(ev) => setTime(k, ev.target.value)} />
+            </label>
+          ))}
         </div>
         <div className="grid2 grid4-wide">
           <label>Flugzeit (min)<input type="number" min={0} value={e.flightMin} onChange={(ev) => set('flightMin', Number(ev.target.value))} /></label>
@@ -195,6 +188,13 @@ export default function EntryForm({ initial, settings, isNew = false, onClose }:
           Bemerkungen
           <textarea rows={2} value={e.remarks} onChange={(ev) => set('remarks', ev.target.value)} />
         </label>
+        {warnings.length > 0 && (
+          <ul className="entry-warnings" aria-label="Hinweise zum Eintrag">
+            {warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        )}
         <div className="row" style={{ marginTop: 8 }}>
           {!isNew && <button className="danger" onClick={remove}>Löschen</button>}
           {track && <button onClick={() => exportGpx(e, track).catch((err) => alert('Export fehlgeschlagen: ' + (err as Error).message))}>GPX</button>}

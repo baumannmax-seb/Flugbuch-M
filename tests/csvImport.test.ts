@@ -58,3 +58,14 @@ describe('Re-Import des eigenen CSV-Exports', () => {
     expect(e.touchAndGos).toBe(1);
   });
 });
+
+describe('CSV-Import mit Zeitzone', () => {
+  it('liest Uhrzeiten wahlweise als UTC', () => {
+    const p = parseCsv('Datum;Kennzeichen;Start;Landung\n01.06.2026;D-MABC;23:40;00:20\n');
+    const m = autoMap(p.headers, p.rows);
+    const e = buildEntries(p, m, { durationUnit: 'auto', defaultPic: '', utc: true }).entries[0];
+    expect(e.takeoff).toBe(Date.UTC(2026, 5, 1, 23, 40));
+    expect(e.landing).toBe(Date.UTC(2026, 5, 2, 0, 20));
+    expect(e.flightMin).toBe(40);
+  });
+});

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { db, requestPersistentStorage, type LogEntry } from './lib/db';
 import { exportBackup, lastBackupAt } from './lib/backup';
+import { setUtcMode } from './lib/time';
 import { loadAirfields } from './lib/airfields';
 import { loadOfmx } from './lib/ofmxStore';
 import { DEFAULT_APP_SETTINGS, loadSettings, saveSettings, type AppSettings } from './lib/settings';
@@ -28,6 +29,8 @@ export default function App() {
   const [lastBackup, setLastBackup] = useState<number | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  // Zeitzone für alle Datums-/Uhrzeitanzeigen (UTC oder Ortszeit) – vor dem Rendern der Kinder setzen
+  setUtcMode(settings.logbook.utc);
 
   const reloadEntries = () => db.listEntries().then(setEntries);
 

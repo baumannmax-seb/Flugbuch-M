@@ -3,11 +3,12 @@ import { db, type LogEntry } from '../lib/db';
 import { autoMap, buildEntries, decodeFile, dupKey, FIELD_LABELS, parseCsv, type FieldKey, type Mapping, type ParsedCsv } from '../lib/csvImport';
 import { fmtDate, fmtDuration, fmtTime } from '../lib/geo';
 
-export default function CsvImportSheet({ existing, defaultPic, onClose }: { existing: LogEntry[]; defaultPic: string; onClose: (imported: boolean) => void }) {
+export default function CsvImportSheet({ existing, defaultPic, defaultUtc, onClose }: { existing: LogEntry[]; defaultPic: string; defaultUtc: boolean; onClose: (imported: boolean) => void }) {
   const [parsed, setParsed] = useState<ParsedCsv | null>(null);
   const [fileName, setFileName] = useState('');
   const [map, setMap] = useState<Mapping>({});
   const [unit, setUnit] = useState<'auto' | 'h' | 'min'>('auto');
+  const [utc, setUtc] = useState(defaultUtc);
   const [skipDups, setSkipDups] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +27,7 @@ export default function CsvImportSheet({ existing, defaultPic, onClose }: { exis
     }
   };
 
-  const result = useMemo(() => (parsed ? buildEntries(parsed, map, { durationUnit: unit, defaultPic }) : null), [parsed, map, unit, defaultPic]);
+  const result = useMemo(() => (parsed ? buildEntries(parsed, map, { durationUnit: unit, defaultPic, utc }) : null), [parsed, map, unit, defaultPic, utc]);
   const existingKeys = useMemo(() => new Set(existing.map(dupKey)), [existing]);
   const toImport = result ? result.entries.filter((e) => !skipDups || !existingKeys.has(dupKey(e))) : [];
   const dups = result ? result.entries.length - toImport.length : 0;
@@ -94,6 +95,13 @@ export default function CsvImportSheet({ existing, defaultPic, onClose }: { exis
                   <option value="auto">automatisch (Dezimalstunden, „min“ im Spaltennamen = Minuten)</option>
                   <option value="h">Stunden (1,5 = 1:30)</option>
                   <option value="min">Minuten (90 = 1:30)</option>
+                </select>
+              </label>
+              <label>
+                Uhrzeiten in der Datei sind …
+                <select value={utc ? 'utc' : 'lt'} onChange={(e) => setUtc(e.target.value === 'utc')}>
+                  <option value="utc">UTC</option>
+                  <option value="lt">Ortszeit</option>
                 </select>
               </label>
             </div>
