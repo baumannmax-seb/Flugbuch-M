@@ -55,7 +55,7 @@ npm run build    # Produktions-Build nach dist/
 
 Auf dem iPhone mit echtem GPS: GPS im Browser funktioniert nur über **HTTPS**. Am einfachsten über
 GitHub Pages – der Workflow `.github/workflows/pages.yml` ist schon da:
-1. Branch nach `main` mergen
+1. Änderungen in den Standard-Branch des Repos mergen (der Workflow veröffentlicht automatisch von dort)
 2. Repo → *Settings → Pages → Source: GitHub Actions*
 3. URL in Safari öffnen → Teilen → **„Zum Home-Bildschirm“** → startet dann im Vollbild wie eine App
 
