@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platzrunde Instagram-Entwurf</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  Arbeitsentwurf für ein Instagram-Profil: ruhig, wie ein Layoutbogen auf dem Tisch
+   IDEA   Profil + Raster wie es auf dem iPhone erscheint, daneben der Redaktionsplan
+   PICTURE Das 3×3-Raster aus neun gestalteten Beiträgen im App-Look
+   COLOUR Papier-Creme, Tannengrün, Nachtgrün fürs Navi, Signalrot als Akzent
+   TYPE   Source Serif 4 + System-Sans (wie die App)
+   LAYOUT Laptop: Profil links (430px), Plan rechts; Telefon: Profil, dann Plan */
+:root{color-scheme:light dark;--bg:light-dark(#efe6d8,#0b1f19);--card:light-dark(#fffdf8,#10271f);--ink:light-dark(#163d31,#efe6d6);--muted:light-dark(#5f6d66,#a3b3a8);--rule:light-dark(rgba(22,61,49,.18),rgba(239,230,214,.18));
+--paper:#f6efe4;--green:#163d31;--deep:#0f2a22;--red:#c63d24;--sage:#5f7a6c;
+--serif:'Source Serif 4',Georgia,serif;--sans:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,'Helvetica Neue',sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);overflow-x:clip}
+h1,h2,h3{font-family:var(--serif);letter-spacing:-.02em;line-height:1.1;margin:0}
+.page{max-width:1240px;margin:0 auto;padding:clamp(24px,4vw,56px) max(4vw,16px);display:grid;grid-template-columns:430px minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.top{grid-column:1/-1}
+.top h1{font-size:clamp(32px,4vw,48px)}
+.top p{color:var(--muted);max-width:48em;margin:10px 0 0}
+/* Profil */
+.prof{position:sticky;top:20px;background:var(--card);border-radius:28px;padding:18px 0 0;box-shadow:0 20px 50px -30px rgba(15,42,34,.45);overflow:hidden;color:var(--ink)}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:0 16px 12px;font-weight:700;font-size:18px}
+.hd{display:grid;grid-template-columns:86px minmax(0,1fr);gap:18px;align-items:center;padding:0 16px}
+.av{width:86px;height:86px;border-radius:50%;padding:3px;background:conic-gradient(var(--red),#e0a43a,var(--green),var(--red))}
+.av img{width:100%;height:100%;border-radius:50%;border:3px solid var(--card);background:var(--green)}
+.cnt{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:13px}
+.cnt b{display:block;font-size:17px}
+.bio{padding:12px 16px 0;font-size:14px;line-height:1.45}
+.bio .cat{color:var(--muted)}
+.bio a{color:#2b6cb0;font-weight:600;text-decoration:none}
+.btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:12px 16px 0}
+.btns span{background:color-mix(in srgb,var(--ink) 9%,transparent);border-radius:8px;text-align:center;padding:7px 0;font-size:13px;font-weight:600}
+.hl{display:flex;gap:14px;overflow-x:auto;padding:16px 16px 10px}
+.hl div{flex:none;width:64px;text-align:center;font-size:12px}
+.hl i{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;border:1.5px solid var(--rule);margin-bottom:5px;background:var(--paper)}
+.hl svg{width:28px;height:28px;color:var(--green)}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1px solid var(--rule)}
+.tabs span{text-align:center;padding:9px 0;font-size:13px;color:var(--muted)}
+.tabs span:first-child{color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+/* Kacheln: 3:4, alles in cqw, damit sie in jeder Größe gleich aussehen (Export 1080×1440) */
+.t{position:relative;aspect-ratio:3/4;container-type:inline-size;overflow:hidden;cursor:pointer;border:0;padding:0;font:inherit;text-align:left;display:block;width:100%}
+.t:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
+.in{position:absolute;inset:0;padding:8cqw;display:flex;flex-direction:column;background:var(--paper);color:var(--green)}
+.in.g{background:var(--green);color:var(--paper)}
+.in.n{background:var(--deep);color:var(--paper)}
+.k{font:600 4.4cqw var(--sans);opacity:.75}
+.h{font:700 11.5cqw/1.02 var(--serif);letter-spacing:-.02em;margin-top:auto;text-wrap:balance}
+.h.xl{font-size:15cqw}
+.s{font:400 4.6cqw/1.35 var(--sans);margin-top:4cqw;opacity:.85}
+.logo{display:flex;align-items:center;gap:2.6cqw;font:700 5cqw var(--serif)}
+.logo img{width:8cqw;height:8cqw;border-radius:2cqw}
+.type{position:absolute;top:3cqw;right:3cqw;width:7cqw;height:7cqw;color:#fff;filter:drop-shadow(0 0 2px rgba(0,0,0,.5))}
+.in:not(.g):not(.n) .type{color:var(--green);filter:none}
+.rule{border-top:.5cqw solid currentColor;opacity:.3;margin:4cqw 0}
+.recb{display:flex;align-items:center;justify-content:center;gap:3cqw;background:var(--green);color:var(--paper);border-radius:99cqw;height:14cqw;font:600 6cqw var(--serif);margin-top:6cqw}
+.recb svg{width:9cqw;height:9cqw}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;border-bottom:.4cqw solid rgba(246,239,228,.3);padding-bottom:4cqw}
+.kp small{display:block;font-size:3.6cqw;letter-spacing:.14em;color:#c9bfae}
+.kp b{font:700 7cqw/1 var(--serif);font-variant-numeric:tabular-nums}
+.dots{display:flex;flex-direction:column;gap:3.2cqw;margin-top:5cqw}
+.dots div{display:flex;align-items:center;gap:3.5cqw;font:600 5.6cqw var(--serif)}
+.dots i{flex:none;width:8cqw;height:8cqw;border-radius:50%;background:var(--paper);color:var(--green);display:grid;place-items:center;font:700 3.8cqw var(--sans);font-style:normal}
+.dots .r i{background:var(--red);color:#fff}
+.toast{align-self:center;background:var(--paper);color:var(--green);border:.6cqw solid var(--green);border-radius:4cqw;padding:3cqw 5cqw;font:700 7cqw var(--serif);white-space:nowrap}
+.src{display:grid;grid-template-columns:1fr 1fr;gap:0 5cqw;margin-top:5cqw;font:600 5cqw var(--serif)}
+.src span{border-bottom:.4cqw solid rgba(22,61,49,.2);padding:2cqw 0}
+.art{position:relative;margin:auto -4cqw;container-type:inline-size}
+.art img{width:100%;mix-blend-mode:multiply}
+.art b{position:absolute;left:66%;top:55%;transform:translate(-50%,-50%) rotate(-2deg);font:italic 800 5cqw 'Helvetica Neue',Arial,sans-serif;color:#1c3a2e}
+.big{font:700 30cqw/0.9 var(--serif);letter-spacing:-.04em}
+.ok{display:flex;align-items:center;gap:3cqw;font:600 5.4cqw var(--sans)}
+.ok i{width:4cqw;height:4cqw;border-radius:50%;background:#2e7d4f}
+.n0{position:absolute;left:2cqw;bottom:2cqw;font:700 4.6cqw var(--sans);background:rgba(0,0,0,.55);color:#fff;border-radius:2cqw;padding:.6cqw 2.4cqw}
+/* Plan */
+.plan h2{font-size:clamp(28px,3vw,38px);margin:0 0 6px}
+.plan>p{color:var(--muted);margin:0 0 20px}
+.box{background:var(--card);border-radius:20px;padding:20px 22px;margin-bottom:16px;border:1.5px solid transparent;scroll-margin-top:20px}
+.box.on{border-color:var(--red)}
+.box h3{font-size:22px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.box h3 small{font:600 13px var(--sans);color:var(--muted)}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px}
+.meta span{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.cap{white-space:pre-line;font-size:15.5px}
+.tags{color:#2b6cb0;font-size:14px;margin-top:8px}
+.cp{margin-top:12px;min-height:40px;padding:0 16px;border-radius:99px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:600 15px var(--sans);cursor:pointer}
+.cp:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 18px;margin:0;font-size:15px}
+dt{font-weight:700}
+dd{margin:0;color:var(--muted)}
+@media(max-width:900px){.page{grid-template-columns:minmax(0,1fr)}.prof{position:static;max-width:430px;width:100%;margin:0 auto}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <h1>Instagram-Entwurf für Platzrunde</h1>
+    <p>Profil, die ersten neun Beiträge und die Texte dazu. Beitrag antippen, um seine Caption zu sehen. Follower-Zahlen sind leer, weil das Profil noch nicht existiert; Benutzername und Link sind Vorschläge.</p>
+  </header>
+
+  <section class="prof" aria-label="Profil-Vorschau">
+    <div class="bar"><span>platzrunde.app</span><span aria-hidden="true">☰</span></div>
+    <div class="hd">
+      <div class="av"><img src="assets/icon.svg" alt="Profilbild Platzrunde"></div>
+      <div>
+        <div style="font-weight:700;margin-bottom:8px">Platzrunde</div>
+        <div class="cnt"><div><b>9</b>Beiträge</div><div><b>–</b>Follower</div><div><b>–</b>Gefolgt</div></div>
+      </div>
+    </div>
+    <div class="bio" id="bio"><span class="cat">App</span><br>Das Flugbuch, das sich selbst schreibt.<br>Start drücken, fliegen, fertig: Start, Landungen und T&amp;G per GPS.<br>Für UL &amp; SEP · Moving Map · iPhone-App bald<br><a href="index.html#warteliste">platzrunde.app/warteliste</a></div>
+    <div class="btns"><span>Folgen</span><span>Nachricht</span><span>Warteliste</span></div>
+    <div class="hl" id="hl"></div>
+    <div class="tabs"><span>Beiträge</span><span>Reels</span><span>Markiert</span></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="plan">
+    <h2>Redaktionsplan</h2>
+    <p>Reihenfolge der Veröffentlichung, zwei Beiträge pro Woche (Di 18 Uhr, Sa 10 Uhr). Der erste Beitrag landet unten rechts im Raster.</p>
+    <div class="box">
+      <h3>Bio</h3>
+      <p class="cap" id="biotext">Das Flugbuch, das sich selbst schreibt ✈️
+Start drücken, fliegen, fertig: Start, Landungen & T&G per GPS.
+Für UL & SEP · Moving Map · iPhone-App bald
+👇 Auf die Warteliste</p>
+      <button class="cp" data-copy="biotext">Bio kopieren</button>
+    </div>
+    <div class="box">
+      <h3>Profil-Setup</h3>
+      <dl style="margin-top:12px">
+        <dt>Benutzername</dt><dd>@platzrunde.app (Ausweich: @platzrunde_flugbuch)</dd>
+        <dt>Name-Feld</dt><dd>Platzrunde · Flugbuch &amp; Navi (Name-Feld ist durchsuchbar)</dd>
+        <dt>Kategorie</dt><dd>App-Seite, Business-Konto</dd>
+        <dt>Profilbild</dt><dd>App-Icon: Flugzeug mit Track und rotem Startpunkt auf Tannengrün</dd>
+        <dt>Highlights</dt><dd>Funktionen, Navi, Import, Roadmap, FAQ</dd>
+        <dt>Link</dt><dd>Landingpage mit Warteliste</dd>
+      </dl>
+    </div>
+    <div id="posts"></div>
+  </section>
+</div>
+
+<script>
+{
+  const REC='<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#c63d24"/><g fill="#fff6e8"><path d="M16 16C13.9 12.6 13.7 8 15 4.6c.4-.9 1.5-.8 1.8.1.9 3.3.6 7.7-.8 11.3Z"/><path transform="rotate(120 16 16)" d="M16 16C13.9 12.6 13.7 8 15 4.6c.4-.9 1.5-.8 1.8.1.9 3.3.6 7.7-.8 11.3Z"/><path transform="rotate(240 16 16)" d="M16 16C13.9 12.6 13.7 8 15 4.6c.4-.9 1.5-.8 1.8.1.9 3.3.6 7.7-.8 11.3Z"/><circle cx="16" cy="16" r="2.8"/></g></svg>';
+  const REEL='<svg class="type" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M10 9v6l5-3z" fill="currentColor"/></svg>';
+  const CARO='<svg class="type" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/></svg>';
+  const LOGO='<div class="logo"><img src="assets/icon.svg" alt="">Platzrunde</div>';
+  const PATTERN='<svg viewBox="0 0 100 100" style="position:absolute;inset:0;width:100%;height:100%" preserveAspectRatio="xMidYMid slice"><defs><pattern id="gg" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#1d3a30" stroke-width=".4"/></pattern></defs><rect width="100" height="100" fill="url(#gg)"/><g transform="rotate(20 50 46)"><rect x="47.5" y="30" width="5" height="32" rx="1" fill="#efe6d6"/><path d="M50 70V22Q50 18 46 18H30Q26 18 26 22V66Q26 70 30 70Z" fill="none" stroke="#ffab00" stroke-width=".9" stroke-dasharray="2.4 1.8"/><path d="M50 50V36" stroke="#c63d24" stroke-width="1.6" stroke-linecap="round"/></g></svg>';
+
+  // Veröffentlichungsreihenfolge 1…9
+  const posts=[
+    {kind:'Beitrag',title:'Teaser: Bald.',tile:`<div class="in g">${LOGO}<div class="h xl">Bald.</div><div class="s">Das Flugbuch, das sich selbst schreibt.</div></div>`,
+     cap:'Bald hebt etwas ab. ✈️\n\nPlatzrunde ist ein Flugbuch für UL- und SEP-Piloten, das du nach dem Flug nicht mehr ausfüllen musst. Start drücken, fliegen, fertig.\n\nWir zeigen hier in den nächsten Wochen, was die App kann. Wer früh dabei sein will: Link in der Bio.',tags:'#platzrunde #flugbuch #ultraleicht #ulpilot #ppl #generalaviation #pilotenleben #fliegen'},
+    {kind:'Beitrag',title:'Das Problem',tile:`<div class="in"><div class="k">Nach der Landung, Platz-Café, 16:42 Uhr</div><div class="h">Wann war nochmal der Start?</div><div class="s">Zettel auf dem Knie, Zeiten aus dem Kopf, abends ins Flugbuch übertragen. Muss das sein?</div></div>`,
+     cap:'Ehrlich: Wer hat nach dem dritten Touch-and-Go noch die Landungen gezählt? 😅\n\nZeiten vom Kniebrett abschreiben, Landungen schätzen, abends alles ins Flugbuch übertragen. Genau das wollten wir abschaffen.\n\nWie führst du dein Flugbuch heute? Papier, App oder Excel? Schreib es in die Kommentare.',tags:'#flugbuch #logbook #ulpilot #ppl #segelflug #flugschule #platzrunde'},
+    {kind:'Beitrag',title:'Die Lösung',tile:`<div class="in">${LOGO}<div class="h">Start drücken. Handy ablegen. Fliegen.</div><div class="recb">${REC}Flug starten</div></div>`,
+     cap:'So funktioniert Platzrunde: ein Knopf vor dem Rollen.\n\nDanach erkennt die App per GPS Off-Block, Start, jede Landung, Touch-and-Gos und On-Block. Start- und Zielplatz kommen aus einer Datenbank mit 841 Plätzen inkl. UL-Plätzen.\n\nNach der Landung steht der Eintrag fertig im Flugbuch.',tags:'#platzrunde #flugbuch #gps #ultraleicht #generalaviation #avgeek'},
+    {kind:'Reel',title:'Reel: Touch-and-Go erkannt',tile:`<div class="in n">${PATTERN}${REEL}<div class="toast" style="position:relative;margin-top:auto;margin-bottom:auto">Touch-and-Go erkannt</div><div class="s" style="position:relative;text-align:center">Platzrunde, live aufgezeichnet</div></div>`,
+     cap:'Drei Platzrunden, null Mal getippt. 🎯\n\nAufsetzen, wieder steigen: Platzrunde zählt das als Touch-and-Go, auch wenn du dabei kaum langsamer wirst. Dafür nutzt die App neben der Geschwindigkeit auch die Höhe über Grund.\n\n🎬 Reel-Idee: Bildschirmaufnahme des Navis in der Platzrunde, Ton vom Funk, Einblendung „Touch-and-Go erkannt“.',tags:'#touchandgo #platzrunde #ulpilot #flugschule #pilotlife #reels #fliegen'},
+    {kind:'Karussell',title:'Karussell: So erkennt die App deinen Flug',tile:`<div class="in g">${CARO}<div class="k">So geht's</div><div class="dots"><div><i>1</i>Off-Block</div><div><i>2</i>Start</div><div class="r"><i>T&amp;G</i>Touch-and-Go</div><div><i>4</i>Full-Stop</div><div><i>5</i>Gespeichert</div></div><div class="h" style="font-size:8cqw">Fünf Schritte, null Tippen.</div></div>`,
+     cap:'Wie weiß die App, dass du gelandet bist? Wisch durch. 👉\n\n1 Off-Block: Start gedrückt, Startplatz erkannt\n2 Start: über 35 kt für 3 Sekunden\n3 Touch-and-Go: Aufsetzen und wieder steigen\n4 Full-Stop: unter 8 kt ausgerollt\n5 Gespeichert: 2 Minuten Stillstand, On-Block\n\nAlle Schwellen lassen sich an dein Flugzeug anpassen.',tags:'#platzrunde #flugbuch #ultraleicht #sep #ppl #lapl #avgeek'},
+    {kind:'Beitrag',title:'Dein Flugzeug',tile:`<div class="in"><div class="k">Deine Maschine, dein Kennzeichen</div><div class="art"><img src="assets/wt9.webp" alt="WT9 Dynamic"><b>D-MPRX</b></div><div class="h" style="font-size:9cqw">Sechs Muster. Dein Kennzeichen.</div></div>`,
+     cap:'Welche fliegst du? ✍️\n\nIn Platzrunde wählst du eine Zeichnung deines Musters, und dein Kennzeichen steht auf dem Rumpf. Zur Auswahl: WT9 Dynamic, Flight Design CTLS, Piper PA-18, Cessna 172, Piper PA-28 und Robin DR400. Oder du nimmst ein eigenes Foto.\n\nWelches Muster fehlt noch? Sag es uns.',tags:'#wt9 #ctls #supercub #cessna172 #pa28 #robindr400 #ultraleicht #platzrunde'},
+    {kind:'Beitrag',title:'Das Navi',tile:`<div class="in n"><div class="kp"><div><small>GS</small><b>92</b></div><div><small>ALT</small><b>2300</b></div><div><small>VS</small><b>−120</b></div><div><small>TRK</small><b>064°</b></div></div><div class="h">Ein Navi, das man im Cockpit lesen kann.</div><div class="s">Moving Map mit Platzrunden, Meldepunkten und Direct-To.</div></div>`,
+     cap:'Große Ziffern, dunkler Hintergrund, kein Schnickschnack. 🧭\n\nDas Platzrunde-Navi zeigt GS, Höhe, Vario und Track, dazu veröffentlichte Platzrunden und VFR-Meldepunkte aus openflightmaps, Lufträume als openAIP-Overlay und Offline-Karten.\n\nWichtig: Platzrunde ist kein zugelassenes Navigationsgerät, sondern eine Unterstützung.',tags:'#movingmap #vfr #navigation #openflightmaps #ulpilot #ppl #platzrunde'},
+    {kind:'Beitrag',title:'Passagier-Check',tile:`<div class="in"><div class="k">3 Landungen in 90 Tagen</div><div class="big" style="margin-top:auto">Darf ich?</div><div class="rule"></div><div class="ok"><i></i>Passagiere gültig bis 14.02.2027</div></div>`,
+     cap:'Darf ich am Wochenende jemanden mitnehmen? 👨‍✈️👩\n\nPlatzrunde rechnet es dir aus: drei Starts und Landungen in den letzten 90 Tagen, und bis wann das noch gilt. Grün, gelb kurz vor Ablauf, rot wenn es Zeit für ein paar Platzrunden ist.',tags:'#passagierflug #ppl #lapl #ulpilot #flugbuch #platzrunde #generalaviation'},
+    {kind:'Karussell',title:'Karussell: Umzug in 5 Minuten',tile:`<div class="in">${CARO}<div class="h" style="margin-top:0">Umzug in 5 Minuten.</div><div class="src"><span>b4takeoff</span><span>mein-flugbuch</span><span>UL-Flugbuch</span><span>Excel</span><span>Flightradar24</span><span>SkyDemon</span><span>ForeFlight</span><span>IGC</span></div></div>`,
+     cap:'Dein altes Flugbuch kommt mit. 📦\n\nCSV aus b4takeoff, mein-flugbuch, UL-Flugbuch oder Excel: Spalten werden automatisch erkannt, Duplikate übersprungen. Tracks aus Flightradar24, SkyDemon, ForeFlight oder IGC-Loggern laufen sogar durch die Flugerkennung.\n\nWarteliste für die iPhone-Beta: Link in der Bio.',tags:'#flugbuch #import #skydemon #foreflight #flightradar24 #platzrunde #ulpilot'}
+  ];
+  const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const order=posts.map((p,i)=>i).reverse();
+  document.getElementById('grid').innerHTML=order.map(i=>`<button class="t" data-i="${i}" aria-label="Beitrag ${i+1}: ${esc(posts[i].title)}">${posts[i].tile}<span class="n0">${i+1}</span></button>`).join('');
+  document.getElementById('posts').innerHTML=posts.map((p,i)=>`<article class="box" id="post-${i+1}"><h3>${i+1}. ${esc(p.title)} <small>Woche ${Math.floor(i/2)+1}, ${i%2?'Sa 10 Uhr':'Di 18 Uhr'}</small></h3><div class="meta"><span>${p.kind}</span><span>1080 × 1440</span></div><p class="cap" id="cap-${i}">${esc(p.cap)}</p><p class="tags">${esc(p.tags)}</p><button class="cp" data-copy="cap-${i}" data-tags="${i}">Caption kopieren</button></article>`).join('');
+
+  const hl=[['Funktionen','<rect x="6" y="4" width="16" height="20" rx="2"/><path d="M10 10h8M10 14h8M10 18h5"/>'],['Navi','<circle cx="14" cy="14" r="10"/><path d="m14 8 3.5 9-3.5-2-3.5 2Z" fill="currentColor"/>'],['Import','<path d="M14 4v14M8 12l6 6 6-6M5 20v4h18v-4"/>'],['Roadmap','<path d="M4 22c6 0 6-16 12-16s4 10 8 10"/><circle cx="4" cy="22" r="2" fill="#c63d24" stroke="none"/>'],['FAQ','<circle cx="14" cy="14" r="10"/><path d="M11 11a3 3 0 1 1 4 3c-1 .5-1 1-1 2M14 19.5v.5"/>']];
+  document.getElementById('hl').innerHTML=hl.map(([n,d])=>`<div><i><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${d}</svg></i>${n}</div>`).join('');
+
+  document.getElementById('grid').addEventListener('click',e=>{
+    const t=e.target.closest('.t');if(!t)return;
+    const box=document.getElementById('post-'+(+t.dataset.i+1));
+    document.querySelectorAll('.box.on').forEach(b=>b.classList.remove('on'));
+    box.classList.add('on');box.scrollIntoView({behavior:'smooth',block:'center'});
+  });
+  document.addEventListener('click',async e=>{
+    const b=e.target.closest('[data-copy]');if(!b)return;
+    let txt=document.getElementById(b.dataset.copy).textContent;
+    if(b.dataset.tags)txt+='\n\n'+posts[+b.dataset.tags].tags;
+    const old=b.textContent;
+    try{await navigator.clipboard.writeText(txt);b.textContent='Kopiert';}catch{b.textContent='Kopieren nicht erlaubt';}
+    setTimeout(()=>b.textContent=old,1600);
+  });
+}
+</script>
+</body>
+</html>
