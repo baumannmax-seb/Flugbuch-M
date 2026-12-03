@@ -53,6 +53,14 @@ export default function EntryForm({ initial, settings, isNew = false, onClose }:
   const [e, setE] = useState<LogEntry>(initial);
   const [track, setTrack] = useState<Track | null>(null);
   const [knownNames, setKnownNames] = useState<string[]>([]);
+  const [askDiscard, setAskDiscard] = useState(false);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+  // Ungespeicherte Änderungen? (neuer Eintrag: jede Abweichung vom leeren Formular)
+  const dirty = JSON.stringify(e) !== JSON.stringify(initial);
+  const requestClose = () => {
+    if (dirty) setAskDiscard(true);
+    else onClose(false);
+  };
   useEffect(() => {
     db.listEntries().then((l) => setKnownNames([...new Set(l.flatMap((x) => [x.pic, x.instructor ?? '', x.student ?? '']).filter(Boolean))].sort()));
   }, []);
@@ -84,8 +92,12 @@ export default function EntryForm({ initial, settings, isNew = false, onClose }:
   };
 
   const save = async () => {
-    await db.putEntry({ ...e, aircraftReg: e.aircraftReg.toUpperCase(), from: e.from.toUpperCase(), to: e.to.toUpperCase() });
-    onClose(true);
+    try {
+      await db.putEntry({ ...e, aircraftReg: e.aircraftReg.toUpperCase(), from: e.from.toUpperCase(), to: e.to.toUpperCase() });
+      onClose(true);
+    } catch (err) {
+      setSaveErr('Speichern fehlgeschlagen: ' + ((err as Error)?.name === 'QuotaExceededError' ? 'Gerätespeicher voll' : (err as Error)?.message ?? String(err)));
+    }
   };
   const remove = async () => {
     if (!confirm('Eintrag wirklich löschen?')) return;
@@ -95,11 +107,11 @@ export default function EntryForm({ initial, settings, isNew = false, onClose }:
   };
 
   return (
-    <div className="sheet-backdrop" onClick={() => onClose(false)}>
+    <div className="sheet-backdrop" onClick={requestClose}>
       <div className="sheet" onClick={(ev) => ev.stopPropagation()}>
         <div className="sheet-head">
           <h3>{isNew ? 'Neuer Flug' : 'Flug bearbeiten'}</h3>
-          <button className="ghost close-x" onClick={() => onClose(false)}>✕</button>
+          <button className="ghost close-x" aria-label="Schließen" onClick={requestClose}>✕</button>
         </div>
         {track ? (
           <TrackMap track={track} settings={settings} />
@@ -185,9 +197,18 @@ export default function EntryForm({ initial, settings, isNew = false, onClose }:
         </label>
         <div className="row" style={{ marginTop: 8 }}>
           {!isNew && <button className="danger" onClick={remove}>Löschen</button>}
-          {track && <button onClick={() => exportGpx(e, track)}>GPX</button>}
+          {track && <button onClick={() => exportGpx(e, track).catch((err) => alert('Export fehlgeschlagen: ' + (err as Error).message))}>GPX</button>}
           <button className="primary" onClick={save}>Speichern</button>
         </div>
+        {saveErr && <div className="err" role="alert" style={{ marginTop: 10 }}>{saveErr}</div>}
+        {askDiscard && (
+          <div className="unsaved-bar" role="alertdialog" aria-label="Ungespeicherte Änderungen">
+            <span>Änderungen wurden nicht gespeichert.</span>
+            <button onClick={() => onClose(false)}>Verwerfen</button>
+            <button className="primary" onClick={save}>Speichern</button>
+            <button className="ghost" onClick={() => setAskDiscard(false)}>Weiter bearbeiten</button>
+          </div>
+        )}
       </div>
     </div>
   );

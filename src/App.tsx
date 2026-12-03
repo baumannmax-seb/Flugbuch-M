@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { db, type LogEntry } from './lib/db';
+import { db, requestPersistentStorage, type LogEntry } from './lib/db';
+import { exportBackup, lastBackupAt } from './lib/backup';
 import { loadAirfields } from './lib/airfields';
 import { loadOfmx } from './lib/ofmxStore';
 import { DEFAULT_APP_SETTINGS, loadSettings, saveSettings, type AppSettings } from './lib/settings';
@@ -24,6 +25,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [logMenu, setLogMenu] = useState(false);
+  const [lastBackup, setLastBackup] = useState<number | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
@@ -47,6 +49,8 @@ export default function App() {
         setNavOpen(true);
       }
       setReady(true);
+      // Daten dauerhaft speichern lassen (Safari löscht sonst ggf. nach 7 Tagen ohne Nutzung)
+      requestPersistentStorage();
     })();
     const unsub = recorder.subscribe(setRec);
     return () => {
@@ -54,6 +58,11 @@ export default function App() {
       unsub();
     };
   }, [recorder]);
+
+  // Stand des letzten Backups für den Hinweis auf dem Startbildschirm
+  useEffect(() => {
+    if (tab === 'home') lastBackupAt().then((t) => setLastBackup(t ?? null));
+  }, [tab]);
 
   // Darstellung: hell / dunkel / automatisch (System)
   useEffect(() => {
@@ -113,6 +122,14 @@ export default function App() {
             onOpenEntry={setEditEntry}
             onOpenMap={() => setNavOpen(true)}
             onOpenNav={() => setNavOpen(true)}
+            lastBackup={lastBackup}
+            onBackup={async () => {
+              try {
+                if (await exportBackup(settings)) setLastBackup(Date.now());
+              } catch (e) {
+                alert('Backup fehlgeschlagen: ' + (e as Error).message);
+              }
+            }}
           />
         )}
         {tab === 'log' && (

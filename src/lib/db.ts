@@ -70,8 +70,15 @@ function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) 
       new Promise<T>((resolve, reject) => {
         const t = db.transaction(store, mode);
         const req = fn(t.objectStore(store));
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
+        // Schreibzugriffe erst als erledigt melden, wenn die Transaktion wirklich festgeschrieben ist
+        if (mode === 'readwrite') {
+          t.oncomplete = () => resolve(req.result);
+          t.onerror = () => reject(t.error ?? req.error);
+          t.onabort = () => reject(t.error ?? new Error('Speichern abgebrochen'));
+        } else {
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        }
       })
   );
 }
@@ -86,6 +93,23 @@ export const db = {
   get: <T>(key: string) => tx<T | undefined>('kv', 'readonly', (s) => s.get(key) as IDBRequest<T | undefined>),
   set: (key: string, value: unknown) => tx('kv', 'readwrite', (s) => s.put(value, key)),
   del: (key: string) => tx('kv', 'readwrite', (s) => s.delete(key)),
+  kvKeys: () => tx<IDBValidKey[]>('kv', 'readonly', (s) => s.getAllKeys()).then((k) => k.map(String)),
+  listTracks: () => tx<Track[]>('tracks', 'readonly', (s) => s.getAll() as IDBRequest<Track[]>),
 };
+
+/**
+ * Browser bitten, die Daten dauerhaft zu speichern (nicht bei Speicherknappheit oder nach
+ * 7 Tagen Nichtnutzung – Safari – automatisch zu löschen). Gibt den Status zurück.
+ */
+export async function requestPersistentStorage(): Promise<boolean | null> {
+  const st = (navigator as Navigator & { storage?: StorageManager }).storage;
+  if (!st?.persist) return null;
+  try {
+    if (await st.persisted()) return true;
+    return await st.persist();
+  } catch {
+    return null;
+  }
+}
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

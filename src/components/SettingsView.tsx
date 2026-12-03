@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { db, type LogEntry, type Track } from '../lib/db';
-import { exportBackup } from '../lib/export';
+import DataSettings from './DataSettings';
 import { DEFAULT_SETTINGS } from '../lib/flightDetector';
 import type { AppSettings } from '../lib/settings';
 import MapSettings from './MapSettings';
@@ -24,26 +23,6 @@ export default function SettingsView({
 }) {
   const det = settings.detector;
   const setDet = (k: keyof typeof det, v: number) => onChange({ ...settings, detector: { ...det, [k]: v } });
-
-  const backup = async () => {
-    const entries = await db.listEntries();
-    const tracks = (await Promise.all(entries.filter((e) => e.trackId).map((e) => db.getTrack(e.trackId!)))).filter(Boolean);
-    exportBackup({ version: 1, settings, entries, tracks });
-  };
-
-  const restore = async (file: File) => {
-    try {
-      const data = JSON.parse(await file.text()) as { settings?: AppSettings; entries: LogEntry[]; tracks: Track[] };
-      if (!Array.isArray(data.entries)) throw new Error('Ungültige Datei');
-      for (const t of data.tracks ?? []) await db.putTrack(t);
-      for (const e of data.entries) await db.putEntry(e);
-      if (data.settings) onChange(data.settings);
-      onDataChanged();
-      alert(`${data.entries.length} Einträge importiert.`);
-    } catch (e) {
-      alert('Import fehlgeschlagen: ' + (e as Error).message);
-    }
-  };
 
   // Schwellen intern in kt / ft; Anzeige und Eingabe in den gewählten Einheiten
   const [resetKey, setResetKey] = useState(0);
@@ -152,17 +131,7 @@ export default function SettingsView({
 
       <SimulatorCard recorder={recorder} settings={settings} onStarted={onOpenNav} />
 
-      <div className="card">
-        <h2>Daten</h2>
-        <p className="small muted" style={{ marginTop: 0 }}>Alle Daten liegen nur lokal auf diesem Gerät. Regelmäßig sichern!</p>
-        <div className="row">
-          <button onClick={backup}>Backup exportieren</button>
-          <label className="button-like">
-            <input type="file" accept="application/json" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) restore(f); }} />
-            <span>Backup importieren</span>
-          </label>
-        </div>
-      </div>
+      <DataSettings settings={settings} onChange={onChange} onDataChanged={onDataChanged} />
       <p className="small muted settings-foot" style={{ textAlign: 'center' }}>
         Platzrunde · Draft v0.2 · Flugplatzdaten: OurAirports (Public Domain), optional openflightmaps · Karten © OpenStreetMap / OpenTopoMap / openAIP
         <br />

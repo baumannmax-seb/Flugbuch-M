@@ -478,3 +478,12 @@ button.inst { background: none; border: 0; border-radius: 0; color: inherit; fon
   .tabbar button svg { width: 27px; height: 27px; }
 }
 @media (min-width: 1000px) { .header h1.home-title svg { display: none; } }
+
+/* Backup einspielen: Vorschau vor dem Speichern */
+.restore-box { margin-top: 12px; border: 1.5px solid var(--ink); border-radius: 12px; padding: 12px 14px; }
+.restore-box .row { flex-wrap: wrap; }
+.backup-hint { display: flex; align-items: center; gap: 10px; margin-top: 12px; border: 1.5px solid var(--warn); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.backup-hint span { flex: 1; }
+.backup-hint button { flex: 0 0 auto; padding: 8px 14px; }
+.unsaved-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg, #f6efe4); border: 1.5px solid var(--red); }
+.unsaved-bar span { flex: 1 1 160px; font-size: 14px; }

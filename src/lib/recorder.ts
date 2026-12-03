@@ -30,6 +30,8 @@ interface PersistedSession {
   points: GpsPoint[];
   aircraftReg: string;
   crew?: Crew;
+  /** Flug ist beendet, aber das Speichern ins Flugbuch ist fehlgeschlagen → beim nächsten Start erneut versuchen */
+  finished?: boolean;
 }
 
 const fieldElev = (lat: number, lon: number) => nearestAirfield(lat, lon, 3000)?.field.elevFt ?? null;
@@ -64,8 +66,43 @@ export class Recorder {
     return d;
   }
 
+  /**
+   * Flüge, deren Speichern früher fehlgeschlagen ist (`unsaved:<id>`), jetzt ins Flugbuch übernehmen.
+   * Gibt die Zahl der gespeicherten Flüge zurück.
+   */
+  async saveUnsaved(): Promise<number> {
+    let saved = 0;
+    for (const key of (await db.kvKeys()).filter((k) => k.startsWith('unsaved:'))) {
+      const s = await db.get<PersistedSession>(key);
+      try {
+        if (s?.points?.length) {
+          const d = this.newDetector();
+          for (const p of s.points) d.push(p);
+          d.finish();
+          const snap = d.snapshot();
+          if (snap.takeoffs > 0) {
+            const entry = buildEntry(snap, s.points, s.id, s.aircraftReg, this.getSettings(), s.crew);
+            await db.putTrack({ id: s.id, points: s.points, events: snap.events });
+            await db.putEntry(entry);
+            saved++;
+            try {
+              this.onEntrySaved(entry);
+            } catch {
+              /* nur Anzeige */
+            }
+          }
+        }
+        await db.del(key);
+      } catch (e) {
+        this.emit({ error: `Ein früher aufgezeichneter Flug konnte noch nicht gespeichert werden (${errText(e)}). Bitte Speicher freigeben und die App neu starten.` });
+      }
+    }
+    return saved;
+  }
+
   /** Nach Reload: laufende Aufzeichnung wiederherstellen */
   async restore() {
+    await this.saveUnsaved().catch(() => 0);
     const s = await db.get<PersistedSession>('activeSession');
     if (!s || s.source !== 'gps') {
       if (s) await db.del('activeSession');
@@ -77,6 +114,11 @@ export class Recorder {
     this.detector = this.newDetector();
     for (const p of s.points) this.detector.push(p);
     this.emit({ active: true, source: 'gps', startedAt: s.startedAt, points: s.points, last: s.points[s.points.length - 1] ?? null, snap: this.detector.snapshot(), savedEntryId: null });
+    // Flug war schon zu Ende (Speichern fehlgeschlagen oder App während des Speicherns beendet) → nur speichern
+    if (s.finished || this.detector.finished) {
+      await this.stop();
+      return;
+    }
     this.startGps();
   }
 
@@ -121,12 +163,22 @@ export class Recorder {
     if (!silent) this.emit({ points, last: p, snap: this.detector.snapshot(p.t), error: null });
     if (this.state.source === 'gps' && p.t - this.lastPersist > 10000) {
       this.lastPersist = p.t;
-      db.set('activeSession', { id: this.sessionId, source: 'gps', startedAt: this.state.startedAt, points, aircraftReg: this.aircraftReg, crew: this.crew } as PersistedSession);
+      db.set('activeSession', this.session()).catch(() => {
+        /* nächster Versuch in 10 s */
+      });
     }
     if (this.detector.finished) this.stop();
   }
 
-  /** Aufzeichnung beenden; wenn ein Flug stattfand, Eintrag anlegen */
+  private session(finished = false): PersistedSession {
+    return { id: this.sessionId, source: 'gps', startedAt: this.state.startedAt ?? Date.now(), points: this.state.points, aircraftReg: this.aircraftReg, crew: this.crew, finished };
+  }
+
+  /**
+   * Aufzeichnung beenden; wenn ein Flug stattfand, Eintrag anlegen.
+   * Schlägt das Speichern fehl (z. B. Speicher voll), bleibt die Aufzeichnung als „beendet, nicht gespeichert“
+   * erhalten und wird beim nächsten App-Start erneut gespeichert – der Flug geht nicht verloren.
+   */
   async stop() {
     if (!this.state.active || this.stopping) return;
     this.stopping = true; // synchron sperren: stop() darf nur einmal pro Session laufen
@@ -138,18 +190,49 @@ export class Recorder {
     d.finish();
     const snap = d.snapshot();
     let savedEntryId: string | null = null;
-    if (snap.takeoffs > 0) {
-      const entry = buildEntry(snap, this.state.points, this.sessionId, this.aircraftReg, this.getSettings(), this.crew);
-      if (this.state.source === 'sim') entry.remarks = `SIMULATION${entry.remarks ? ' – ' + entry.remarks : ''}`;
-      await db.putTrack({ id: this.sessionId, points: this.state.points, events: snap.events });
-      await db.putEntry(entry);
-      savedEntryId = entry.id;
-      this.onEntrySaved(entry);
+    let error: string | null = null;
+    try {
+      if (snap.takeoffs > 0) {
+        const entry = buildEntry(snap, this.state.points, this.sessionId, this.aircraftReg, this.getSettings(), this.crew);
+        if (this.state.source === 'sim') entry.remarks = `SIMULATION${entry.remarks ? ' – ' + entry.remarks : ''}`;
+        await db.putTrack({ id: this.sessionId, points: this.state.points, events: snap.events });
+        await db.putEntry(entry);
+        savedEntryId = entry.id;
+        try {
+          this.onEntrySaved(entry);
+        } catch {
+          /* Anzeige-Aktualisierung darf das Speichern nicht scheitern lassen */
+        }
+      }
+      await db.del('activeSession').catch(() => {});
+    } catch (e) {
+      const why = errText(e);
+      if (this.state.source === 'gps') {
+        // Aufzeichnung unter eigenem Schlüssel ablegen – ein neuer Flug kann sie so nicht überschreiben.
+        // Sie wird beim nächsten App-Start erneut gespeichert.
+        const kept = await db.set(`unsaved:${this.sessionId}`, this.session(true)).then(
+          () => db.del('activeSession').then(() => true, () => true),
+          () => false
+        );
+        if (!kept) {
+          // nichts sicher abgelegt: Aufzeichnung aktiv lassen (Track bleibt im Speicher), erneuter Versuch möglich
+          this.stopping = false;
+          this.emit({ error: `Flug konnte nicht gespeichert werden (${why}). App NICHT schließen – Speicher freigeben und erneut „Aufzeichnung beenden“ tippen.` });
+          return;
+        }
+        error = `Flug konnte nicht ins Flugbuch gespeichert werden (${why}). Die Aufzeichnung ist gesichert und wird beim nächsten App-Start erneut gespeichert.`;
+      } else error = `Simulation konnte nicht gespeichert werden (${why}).`;
+    } finally {
+      this.stopping = false;
     }
-    await db.del('activeSession');
-    this.stopping = false;
-    this.emit({ active: false, snap, savedEntryId });
+    this.emit({ active: false, snap, savedEntryId, error });
   }
+}
+
+function errText(e: unknown): string {
+  const err = e as Error | undefined;
+  if (err?.name === 'QuotaExceededError') return 'Gerätespeicher voll';
+  return err?.message || String(e);
 }
 
 export interface Crew {
