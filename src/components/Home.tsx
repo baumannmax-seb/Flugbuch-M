@@ -3,9 +3,12 @@ import type { AppSettings } from '../lib/settings';
 import { fmtDate, fmtDuration, fmtTime } from '../lib/geo';
 import { classesInUse, classOf, entryMinutes, flightTime, paxCurrency, totals } from '../lib/stats';
 import { yearOf } from '../lib/time';
-import type { RecorderState } from '../lib/recorder';
+import type { Recorder, RecorderState } from '../lib/recorder';
+import RecordingPanel from './RecordingPanel';
 import AircraftArt, { defaultAircraft } from './AircraftArt';
 import RecIcon from './RecIcon';
+import { pressable } from '../lib/a11y';
+import { useEffect, useState } from 'react';
 
 const DAY = 86400000;
 
@@ -17,6 +20,7 @@ export default function Home({
   entries,
   settings,
   rec,
+  recorder,
   onStartFlight,
   onOpenLog,
   onOpenEntry,
@@ -28,6 +32,7 @@ export default function Home({
   entries: LogEntry[];
   settings: AppSettings;
   rec: RecorderState;
+  recorder: Recorder;
   onStartFlight: () => void;
   onOpenLog: () => void;
   onOpenEntry: (e: LogEntry) => void;
@@ -36,6 +41,9 @@ export default function Home({
   lastBackup: number | null;
   onBackup: () => void;
 }) {
+  const [savedDismissed, setSavedDismissed] = useState(false);
+  // neuer gespeicherter Flug → Hinweis wieder zeigen
+  useEffect(() => setSavedDismissed(false), [rec.savedEntryId, rec.active]);
   const now = Date.now();
   const ac = defaultAircraft(settings);
   const basis = settings.logbook.timeBasis;
@@ -53,8 +61,28 @@ export default function Home({
   const unsaved = lastBackup == null ? entries.length : entries.filter((e) => e.createdAt > lastBackup).length;
   const backupDue = !rec.active && unsaved > 0 && (lastBackup == null || now - lastBackup > 30 * DAY);
 
+  // Während der Aufzeichnung zeigt die Übersicht den laufenden Flug
+  if (rec.active) return <RecordingPanel recorder={recorder} rec={rec} settings={settings} onOpenNav={onOpenNav} />;
+
+  const savedEntry = rec.savedEntryId && !savedDismissed ? entries.find((e) => e.id === rec.savedEntryId) : undefined;
+
   return (
     <div className="fly-page home">
+      {savedEntry && (
+        <div className="saved-card" role="status">
+          <button className="ghost close-x" aria-label="Hinweis schließen" onClick={() => setSavedDismissed(true)}>✕</button>
+          <b className="serif" style={{ fontSize: 19 }}>✓ Flug gespeichert</b>
+          <div style={{ margin: '4px 0 8px' }}>
+            {savedEntry.from || '?'} → {savedEntry.to || '?'} · {savedEntry.landings} Landung{savedEntry.landings === 1 ? '' : 'en'}
+            {savedEntry.touchAndGos ? `, davon ${savedEntry.touchAndGos} Touch-and-Go` : ''} · {fmtDuration(entryMinutes(savedEntry, basis) * 60000)} h
+          </div>
+          <button className="link" onClick={() => onOpenEntry(savedEntry)}>Ansehen und ergänzen</button>
+        </div>
+      )}
+      {rec.error && <div className="err" role="alert">{rec.error}</div>}
+      {rec.snap && !rec.savedEntryId && !rec.error && rec.snap.takeoffs === 0 && !savedDismissed && (
+        <div className="err">Letzte Aufzeichnung enthielt keinen Start – kein Eintrag angelegt.</div>
+      )}
       {backupDue && (
         <div className="backup-hint" style={{ marginTop: 0, marginBottom: 8 }} role="status">
           <span>
@@ -101,7 +129,7 @@ export default function Home({
 
           <p className="eyebrow" style={{ marginTop: 18 }}>Letzte Flüge</p>
           {recent.map((e) => (
-            <div key={e.id} className="entry compact" onClick={() => onOpenEntry(e)}>
+            <div key={e.id} className="entry compact" {...pressable(() => onOpenEntry(e))}>
               <div className="route">{e.from || '?'} → {e.to || '?'}</div>
               <div className="time">{fmtDuration(entryMinutes(e, basis) * 60000)}</div>
               <div className="meta">{fmtDate(flightTime(e))} · {fmtTime(e.takeoff)} · {e.aircraftReg || '—'}</div>

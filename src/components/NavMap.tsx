@@ -13,6 +13,7 @@ import { applyLayers, baseSources, overlaySources } from './tiles';
 import { listMbtiles, type MbtilesMeta } from '../lib/mbtiles';
 import AirfieldSearch from './AirfieldSearch';
 import AirfieldSheet from './AirfieldSheet';
+import { EndCountdown } from './RecordingPanel';
 import { keepScreenOn, watchLocation } from '../lib/native';
 import { altLabel, altUnit, altVal, distText, speedUnit, speedVal, vsText } from '../lib/units';
 import { circuitPath, effectiveCircuit, getDetailsSync, getFieldData, isGliderSite, isLandable, listFieldsWithCircuits, loadDetails, longestRunwayM, runwayEnds } from '../lib/airfieldDetails';
@@ -44,6 +45,7 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
   const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
   const [ownPos, setOwnPos] = useState<GpsPoint | null>(null);
   const [gpsErr, setGpsErr] = useState<string | null>(null);
+  const [confirmStop, setConfirmStop] = useState(false);
   const lastTrack = useRef(0);
   const u = settings.units;
   const unitsRef = useRef(u);
@@ -371,10 +373,10 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
       )}
 
       <div className="side-btns">
-        <button className={follow ? 'on' : ''} onClick={() => setFollow(true)} title="Zentrieren">◎</button>
-        <button className={trackUp ? 'on' : ''} onClick={() => setTrackUp(!trackUp)} title="Track-Up / North-Up">{trackUp ? '⬆︎' : 'N'}</button>
-        <button onClick={() => mapRef.current?.zoomIn()}>＋</button>
-        <button onClick={() => mapRef.current?.zoomOut()}>－</button>
+        <button className={follow ? 'on' : ''} onClick={() => setFollow(true)} title="Zentrieren" aria-label="Karte auf Position zentrieren" aria-pressed={follow}>◎</button>
+        <button className={trackUp ? 'on' : ''} onClick={() => setTrackUp(!trackUp)} title="Track-Up / North-Up" aria-label={trackUp ? 'Kartenausrichtung: Flugrichtung oben' : 'Kartenausrichtung: Norden oben'}>{trackUp ? '⬆︎' : 'N'}</button>
+        <button onClick={() => mapRef.current?.zoomIn()} aria-label="Hineinzoomen">＋</button>
+        <button onClick={() => mapRef.current?.zoomOut()} aria-label="Herauszoomen">－</button>
         <button
           className={settings.mapShow.circuits || settings.mapShow.routes ? 'on' : ''}
           onClick={() => {
@@ -389,12 +391,22 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
             <path d="M9 16h14" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
           </svg>
         </button>
-        <button onClick={() => setPickLayer(true)} title="Karten">🗺</button>
+        <button onClick={() => setPickLayer(true)} title="Karten" aria-label="Kartenebene wählen">🗺</button>
       </div>
 
       {toast && <div key={toast.key} className="toast">{toast.text}</div>}
 
       <div className="inst-bottom">
+        <div className="nav-alerts">
+          <EndCountdown rec={rec} recorder={recorder} settings={settings} compact />
+          {confirmStop && rec.active && (
+            <div className="end-countdown compact" role="alertdialog" aria-label="Aufzeichnung beenden">
+              <span>Aufzeichnung beenden und Flug speichern?</span>
+              <button onClick={() => setConfirmStop(false)}>Nein</button>
+              <button onClick={() => { setConfirmStop(false); recorder.stop(); }}>Ja, beenden</button>
+            </div>
+          )}
+        </div>
         {rec.active && snap ? (
           <span className={`phase ${snap.takeoffPending ? 'ROLLOUT' : snap.phase}`}>{snap.takeoffPending ? 'STARTLAUF' : PHASE_TXT[snap.phase]}{rec.source === 'sim' && ' · SIM'}</span>
         ) : (
@@ -415,9 +427,9 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
           )}
         </div>
         <div className="nav-btns">
-          <button onClick={() => (dto ? setDto(null) : setPickDto(true))}>{dto ? 'D→ aus' : 'D→'}</button>
-          {near && !dto && <button onClick={() => setDto(near.field)} title="Direct-To nächster Platz">NRST</button>}
-          {rec.active && <button onClick={() => confirm('Aufzeichnung beenden und Flug speichern?') && recorder.stop()}>■</button>}
+          <button onClick={() => (dto ? setDto(null) : setPickDto(true))} aria-label={dto ? 'Direct-To beenden' : 'Direct-To zu einem Flugplatz'}>{dto ? 'D→ aus' : 'D→'}</button>
+          {near && !dto && <button onClick={() => setDto(near.field)} title="Direct-To nächster Platz" aria-label={`Direct-To zum nächsten Platz ${near.field.icao}`}>NRST</button>}
+          {rec.active && <button onClick={() => setConfirmStop(true)} aria-label="Aufzeichnung beenden">■</button>}
           <button className="close-big" onClick={onClose} aria-label="Navi schließen">✕</button>
         </div>
       </div>
@@ -427,7 +439,7 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-head">
               <h3>Karte</h3>
-              <button className="ghost close-x" onClick={() => setPickLayer(false)}>✕</button>
+              <button className="ghost close-x" aria-label="Schließen" onClick={() => setPickLayer(false)}>✕</button>
             </div>
             <h2 className="small muted">GRUNDKARTE</h2>
             {baseSources(settings, mbt).map((b) => (
@@ -481,7 +493,7 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-head">
               <h3>Direct-To</h3>
-              <button className="ghost close-x" onClick={() => setPickDto(false)}>✕</button>
+              <button className="ghost close-x" aria-label="Schließen" onClick={() => setPickDto(false)}>✕</button>
             </div>
             <AirfieldSearch onPick={(a) => { setDto(a); setPickDto(false); }} />
           </div>

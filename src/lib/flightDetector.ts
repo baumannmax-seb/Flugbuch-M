@@ -90,6 +90,8 @@ export interface DetectorSnapshot {
   vsFpm: number;
   aglFt: number | null;
   finished: boolean;
+  /** Flug endet automatisch in … ms (Stillstand nach Landung), sonst null */
+  endsInMs: number | null;
   landings: number;
   touchAndGos: number;
   fullStops: number;
@@ -193,7 +195,7 @@ export class FlightDetector {
         break;
       }
 
-      case 'ROLLOUT':
+      case 'ROLLOUT': {
         // Durchstarten? Mit Höhendaten zusätzlich: Flugzeug muss wirklich steigen,
         // sonst würde schnelles Ausrollen (> takeoffKt) sofort als neuer Start zählen.
         const climbing = this.aglFt == null || this.aglFt > s.touchdownAglFt || this.vsFpm > 250;
@@ -214,6 +216,7 @@ export class FlightDetector {
           this.stopCandidate = null;
         }
         break;
+      }
     }
     this.last = p;
   }
@@ -312,6 +315,11 @@ export class FlightDetector {
     return this.events.filter((e) => e.type === 'landing').length;
   }
 
+  /** Automatisches Flugende aufschieben (z.B. Warten am Rollhalt, Tankstopp): Stillstandszeit beginnt neu */
+  postponeEnd() {
+    if (this.stillSince != null && this.last) this.stillSince = this.last.t;
+  }
+
   /** Aufzeichnung manuell beenden: offene Landung gilt als Full-Stop */
   finish() {
     this.setLastLandingKind('full_stop');
@@ -336,6 +344,10 @@ export class FlightDetector {
       vsFpm: this.vsFpm,
       aglFt: this.aglFt,
       finished: this.finished,
+      endsInMs:
+        !this.finished && this.phase === 'GROUND' && !this.pending && landings.length > 0 && this.stillSince != null
+          ? Math.max(0, this.s.flightEndSec * 1000 - (t - this.stillSince))
+          : null,
       landings: landings.length,
       touchAndGos: landings.filter((e) => e.kind === 'touch_and_go').length,
       fullStops: landings.filter((e) => e.kind === 'full_stop').length,

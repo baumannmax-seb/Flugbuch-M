@@ -49,7 +49,8 @@ Lokal (Node.js 20+ nötig):
 ```bash
 npm install
 npm run dev      # öffnet http://localhost:5173 – auch im gleichen WLAN vom Handy erreichbar
-npm test         # Tests der Flugerkennung
+npm test         # Tests (Flugerkennung, Aufzeichnung, Flugbuch, Backup)
+npm run lint     # ESLint – läuft mit Typprüfung, Tests und Build in der CI bei jedem Push und Pull Request
 npm run build    # Produktions-Build nach dist/
 ```
 
@@ -124,6 +125,6 @@ src/lib/airfieldDetails.ts  Pisten, Frequenzen, Platzrunden-Geometrie, eigene Pl
 src/lib/mbtiles.ts          MBTiles-Import (sql.js) + Leaflet-Layer aus IndexedDB
 src/components/tiles.ts     Kartenquellen (Grundkarten, openAIP, MBTiles)
 src/components/NavMap.tsx   Vollbild-Navi / Moving Map
-src/components/…            Flugbuch, Eintrag, Fliegen, Auswertung, Einstellungen
+src/components/…            Übersicht (inkl. Flug starten), Flugbuch, Eintrag, Auswertung, Einstellungen, Einrichtung
 tests/                      Vitest-Tests
 ```

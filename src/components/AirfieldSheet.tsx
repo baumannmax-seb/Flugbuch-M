@@ -92,7 +92,7 @@ export default function AirfieldSheet({
               {det?.city ? ` · ${det.city}` : ''}
             </div>
           </div>
-          <button className="ghost close-x" onClick={onClose}>✕</button>
+          <button aria-label="Schließen" className="ghost close-x" onClick={onClose}>✕</button>
         </div>
 
         <div className="row" style={{ marginBottom: 12 }}>

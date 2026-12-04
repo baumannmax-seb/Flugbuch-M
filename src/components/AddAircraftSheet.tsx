@@ -15,7 +15,7 @@ export default function AddAircraftSheet({ onClose, onAdd }: { onClose: () => vo
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h3>Neues Luftfahrzeug</h3>
-          <button className="close-x" onClick={onClose}>✕</button>
+          <button aria-label="Schließen" className="close-x" onClick={onClose}>✕</button>
         </div>
         <AircraftArt ac={{ reg: reg.trim().toUpperCase() || 'D-M…', type }} />
         <div className="grid2" style={{ marginTop: 12 }}>

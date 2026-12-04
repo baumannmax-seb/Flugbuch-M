@@ -51,6 +51,8 @@ export interface AppSettings {
   /** Was die Karte zeigt (im Navi über 🗺 umschaltbar) */
   mapShow: MapShow;
   logbook: LogbookCfg;
+  /** Nach automatisch erkanntem Flugende gleich die nächste Etappe aufzeichnen (Zwischenlandung, Tankstopp) */
+  multiLeg: boolean;
 }
 
 export interface MapShow {
@@ -77,6 +79,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   units: { ...DEFAULT_UNITS },
   mapShow: { circuits: true, routes: true, rps: true },
   logbook: { ...DEFAULT_LOGBOOK },
+  multiLeg: false,
 };
 
 export async function loadSettings(): Promise<AppSettings> {

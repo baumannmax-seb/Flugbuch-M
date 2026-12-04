@@ -82,6 +82,9 @@ input, select, textarea {
   color: var(--ink);
 }
 input:focus, select:focus, textarea:focus { outline: none; border-bottom-color: var(--ink); }
+/* sichtbarer Fokus für Tastatur- und Schaltersteuerung (nicht bei Fingertipp) */
+:focus-visible { outline: 3px solid var(--accent, #2b6cb0); outline-offset: 2px; border-radius: 4px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent, #2b6cb0); outline-offset: 2px; }
 textarea { border: 1.5px solid var(--rule-soft); border-radius: 8px; padding: 8px; }
 select { -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23163d31' stroke-width='2'/%3E%3C/svg%3E"); background-position: right 4px center; background-size: 14px 9px; background-repeat: no-repeat; padding-right: 28px; }
 label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
@@ -163,7 +166,7 @@ details.section > .body { padding: 0 0 16px; }
 .entry .route { font-family: var(--serif); font-weight: 700; font-size: 21px; }
 .entry .time { font-family: var(--serif); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; font-size: 21px; }
 .entry .meta { font-size: 14px; color: var(--muted); }
-.badge { display: inline-block; font-family: var(--sans); font-size: 10px; letter-spacing: .12em; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--ink); margin-left: 8px; vertical-align: 3px; font-weight: 600; }
+.badge { display: inline-block; font-family: var(--sans); font-size: 11px; letter-spacing: .12em; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--ink); margin-left: 8px; vertical-align: 3px; font-weight: 600; }
 .badge.sim { color: var(--warn); border-color: var(--warn); }
 .month { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--sage); font-weight: 600; margin: 18px 0 0; }
 
@@ -202,7 +205,7 @@ details.section > .body { padding: 0 0 16px; }
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-bottom: 1px solid rgba(246,239,228,.25);
 }
 .inst { padding: 6px 4px 8px; text-align: center; }
-.inst .l { font-size: 11px; color: #c9bfae; letter-spacing: .14em; }
+.inst .l { font-size: 12px; color: #c9bfae; letter-spacing: .14em; }
 .inst .v { font-family: var(--serif); font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; }
 .inst .u { font-family: var(--sans); font-size: 12px; color: #c9bfae; margin-left: 2px; font-weight: 400; }
 .inst-bottom {
@@ -236,7 +239,7 @@ details.section > .body { padding: 0 0 16px; }
 .err { background: rgba(198,61,36,.08); border-left: 3px solid var(--red); color: #8a2a18; padding: 10px 12px; margin-bottom: 12px; }
 .ok-box { background: rgba(46,125,79,.08); border-left: 3px solid var(--ok); padding: 10px 12px; }
 .search-list { max-height: 260px; overflow-y: auto; }
-.search-list div { padding: 11px 2px; border-bottom: 1px solid var(--rule-soft); cursor: pointer; }
+.search-list button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--rule-soft); border-radius: 0; padding: 11px 2px; min-height: 0; font: inherit; color: inherit; cursor: pointer; box-shadow: none; }
 table.stats { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 table.stats td, table.stats th { padding: 8px 4px; border-bottom: 1px solid var(--rule-soft); text-align: left; }
 table.stats th { font-weight: 600; font-size: 13px; color: var(--muted); }
@@ -490,3 +493,34 @@ button.inst { background: none; border: 0; border-radius: 0; color: inherit; fon
 .entry-warnings { margin: 6px 0 0; padding: 8px 12px 8px 28px; border-left: 3px solid var(--warn); background: rgba(200,140,30,.08); font-size: 14px; line-height: 1.45; }
 .paxlist { display: grid; gap: 6px; }
 .paxlist .fact { align-items: center; }
+
+/* Flugvorbereitung als Sheet, Countdown bis Flugende, Hinweise während der Aufzeichnung */
+.preflight .fly-action.in-sheet { position: static; margin: 8px 0 0; padding: 0 0 4px; border-top: 0; }
+.end-countdown { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; padding: 10px 12px; border: 1.5px solid var(--warn); border-radius: 12px; font-size: 15px; }
+.end-countdown span { flex: 1 1 180px; }
+.end-countdown button { flex: 0 0 auto; padding: 10px 14px; }
+.end-countdown.compact { margin: 0 0 6px; padding: 6px 10px; font-size: 14px; background: rgba(0,0,0,.35); color: #fff; border-color: #ffab00; }
+.end-countdown.compact button { color: inherit; border-color: currentColor; background: transparent; }
+.info-note { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid var(--ok); background: rgba(46,125,79,.08); font-size: 14px; }
+.saved-card .close-x { float: right; }
+.nav-alerts { flex: 1 0 100%; display: flex; flex-direction: column; gap: 6px; }
+.nav-alerts:empty { display: none; }
+.nav-alerts .end-countdown { margin: 0; }
+
+/* Einstellungen: Bereiche mit Sprungmarken */
+.settings-nav { position: sticky; top: 0; z-index: 4; background: var(--paper); padding: 6px 0 10px; margin-bottom: 4px; overflow-x: auto; flex-wrap: nowrap; }
+.settings-nav button { flex: 0 0 auto; }
+.settings-section { scroll-margin-top: 64px; margin-bottom: 18px; }
+.section-title { font-family: var(--serif); font-size: 24px; font-weight: 700; margin: 18px 0 4px; color: var(--ink); letter-spacing: 0; text-transform: none; }
+details.advanced > summary { cursor: pointer; list-style: revert; }
+
+/* Einrichtung beim ersten Start */
+.onboarding { position: fixed; inset: 0; z-index: 3000; background: var(--paper); overflow-y: auto; padding: calc(24px + var(--safe-top, 0px)) 20px calc(24px + var(--safe-bottom, 0px)); }
+.onboarding-inner { max-width: 520px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; gap: 10px; }
+.onboarding h2 { font-family: var(--serif); font-size: 34px; font-weight: 700; margin: 8px 0 4px; line-height: 1.1; }
+.onboarding p { line-height: 1.45; margin: 0 0 6px; }
+.onboarding-steps { display: flex; gap: 6px; margin-bottom: 10px; }
+.onboarding-steps span { height: 4px; flex: 1; border-radius: 2px; background: var(--rule-soft); }
+.onboarding-steps span.on { background: var(--ink); }
+.onboarding-actions { margin-top: auto; padding-top: 18px; display: flex; gap: 10px; }
+.onboarding-actions button { flex: 1; min-height: 52px; }
