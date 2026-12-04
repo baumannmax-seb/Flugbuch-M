@@ -27,7 +27,10 @@ interface PersistedSession {
   id: string;
   source: 'gps' | 'sim';
   startedAt: number;
-  points: GpsPoint[];
+  /** vollständige Punkte (fehlgeschlagene Speicherung `unsaved:*` und altes Format) */
+  points?: GpsPoint[];
+  /** laufende Aufzeichnung: Punkte liegen in `activeChunk:<id>:<0..chunks-1>` */
+  chunks?: number;
   aircraftReg: string;
   crew?: Crew;
   /** Flug ist beendet, aber das Speichern ins Flugbuch ist fehlgeschlagen → beim nächsten Start erneut versuchen */
@@ -43,6 +46,10 @@ export class Recorder {
   private simTimer: number | null = null;
   private sessionId = '';
   private lastPersist = 0;
+  /** schon gesicherte Punkte / Abschnitte der laufenden Aufzeichnung */
+  private persistedCount = 0;
+  private chunkCount = 0;
+  private persisting = false;
   private stopping = false;
   aircraftReg = '';
   crew: Crew = { role: 'PIC', instructor: '', student: '' };
@@ -105,8 +112,20 @@ export class Recorder {
     await this.saveUnsaved().catch(() => 0);
     const s = await db.get<PersistedSession>('activeSession');
     if (!s || s.source !== 'gps') {
-      if (s) await db.del('activeSession');
+      await clearActive();
       return;
+    }
+    if (!s.points) {
+      // Abschnitte zusammensetzen (fehlende Abschnitte – z.B. nach Absturz mitten im Schreiben – überspringen)
+      const pts: GpsPoint[] = [];
+      for (let i = 0; i < (s.chunks ?? 0); i++) pts.push(...((await db.get<GpsPoint[]>(chunkKey(s.id, i))) ?? []));
+      s.points = pts;
+      this.chunkCount = s.chunks ?? 0;
+      this.persistedCount = pts.length;
+    } else {
+      // altes Format: beim nächsten Sichern komplett als erster Abschnitt
+      this.chunkCount = 0;
+      this.persistedCount = 0;
     }
     this.sessionId = s.id;
     this.aircraftReg = s.aircraftReg;
@@ -125,6 +144,11 @@ export class Recorder {
   start(source: 'gps' | 'sim', simOpts?: { lat: number; lon: number; elevFt: number; speedup: number }) {
     if (this.state.active) return;
     this.sessionId = uid();
+    this.persistedCount = 0;
+    this.chunkCount = 0;
+    this.lastPersist = 0;
+    // Reste einer früheren Aufzeichnung (z.B. Simulation) entfernen
+    clearActive(this.sessionId).catch(() => {});
     this.detector = this.newDetector();
     this.aircraftReg = this.aircraftReg || this.getSettings().defaultAircraft;
     this.emit({ active: true, source, startedAt: Date.now(), points: [], last: null, snap: this.detector.snapshot(), error: null, savedEntryId: null });
@@ -163,11 +187,36 @@ export class Recorder {
     if (!silent) this.emit({ points, last: p, snap: this.detector.snapshot(p.t), error: null });
     if (this.state.source === 'gps' && p.t - this.lastPersist > 10000) {
       this.lastPersist = p.t;
-      db.set('activeSession', this.session()).catch(() => {
-        /* nächster Versuch in 10 s */
-      });
+      this.persist();
     }
     if (this.detector.finished) this.stop();
+  }
+
+  /**
+   * Laufende Aufzeichnung sichern (absturz-/reload-sicher): nur die neuen Punkte als eigener Abschnitt,
+   * danach die Metadaten. So bleibt der Aufwand pro Sicherung klein, auch nach Stunden Flug.
+   */
+  private persist() {
+    if (this.persisting) return;
+    const pts = this.state.points.slice(this.persistedCount);
+    if (!pts.length) return;
+    this.persisting = true;
+    const id = this.sessionId;
+    const n = this.chunkCount;
+    db.set(chunkKey(id, n), pts)
+      .then(() => {
+        if (id !== this.sessionId) return;
+        this.chunkCount = n + 1;
+        this.persistedCount += pts.length;
+        const meta: PersistedSession = { id, source: 'gps', startedAt: this.state.startedAt ?? Date.now(), aircraftReg: this.aircraftReg, crew: this.crew, chunks: this.chunkCount };
+        return db.set('activeSession', meta);
+      })
+      .catch(() => {
+        /* nächster Versuch in 10 s */
+      })
+      .finally(() => {
+        this.persisting = false;
+      });
   }
 
   private session(finished = false): PersistedSession {
@@ -204,14 +253,14 @@ export class Recorder {
           /* Anzeige-Aktualisierung darf das Speichern nicht scheitern lassen */
         }
       }
-      await db.del('activeSession').catch(() => {});
+      await clearActive().catch(() => {});
     } catch (e) {
       const why = errText(e);
       if (this.state.source === 'gps') {
         // Aufzeichnung unter eigenem Schlüssel ablegen – ein neuer Flug kann sie so nicht überschreiben.
         // Sie wird beim nächsten App-Start erneut gespeichert.
         const kept = await db.set(`unsaved:${this.sessionId}`, this.session(true)).then(
-          () => db.del('activeSession').then(() => true, () => true),
+          () => clearActive().then(() => true, () => true),
           () => false
         );
         if (!kept) {
@@ -227,6 +276,14 @@ export class Recorder {
     }
     this.emit({ active: false, snap, savedEntryId, error });
   }
+}
+
+const chunkKey = (id: string, n: number) => `activeChunk:${id}:${n}`;
+
+/** Gesicherte laufende Aufzeichnung (Metadaten und alle Abschnitte) entfernen */
+async function clearActive(keepId?: string) {
+  if (!keepId) await db.del('activeSession');
+  for (const k of (await db.kvKeys()).filter((k) => k.startsWith('activeChunk:') && (!keepId || !k.startsWith(`activeChunk:${keepId}:`)))) await db.del(k);
 }
 
 function errText(e: unknown): string {
