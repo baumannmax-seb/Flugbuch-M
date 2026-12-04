@@ -7,16 +7,17 @@ import { loadOfmx } from './lib/ofmxStore';
 import { DEFAULT_APP_SETTINGS, loadSettings, saveSettings, type AppSettings } from './lib/settings';
 import { Recorder, type RecorderState } from './lib/recorder';
 import Logbook from './components/Logbook';
-import FlyView from './components/FlyView';
+import PreflightSheet from './components/PreflightSheet';
+import Onboarding from './components/Onboarding';
 import Stats from './components/Stats';
 import SettingsView from './components/SettingsView';
 import NavMap from './components/NavMap';
 import RecIcon from './components/RecIcon';
 import Home from './components/Home';
 import EntryForm from './components/EntryForm';
-import { BrandMark, IconHome, IconBook, IconPlane, IconSliders, IconStats } from './components/Icons';
+import { BrandMark, IconHome, IconBook, IconSliders, IconStats } from './components/Icons';
 
-type Tab = 'home' | 'log' | 'fly' | 'stats' | 'settings';
+type Tab = 'home' | 'log' | 'stats' | 'settings';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('home');
@@ -25,6 +26,8 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
   const [ready, setReady] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [preflight, setPreflight] = useState(false);
+  const [onboarding, setOnboarding] = useState(false);
   const [logMenu, setLogMenu] = useState(false);
   const [lastBackup, setLastBackup] = useState<number | null>(null);
   const settingsRef = useRef(settings);
@@ -45,10 +48,16 @@ export default function App() {
       if (done) return;
       setSettings(s);
       settingsRef.current = s;
-      await reloadEntries();
+      const list = await db.listEntries();
+      setEntries(list);
+      // Einrichtung nur bei wirklich neuer Installation zeigen (keine Flüge, kein Name, kein Luftfahrzeug)
+      if (!(await db.get<boolean>('onboarded'))) {
+        if (!list.length && !s.pilotName && !s.aircraft.length) setOnboarding(true);
+        else await db.set('onboarded', true);
+      }
       if (!recorder.state.active) await recorder.restore();
       if (recorder.state.active) {
-        setTab('fly');
+        setTab('home');
         setNavOpen(true);
       }
       setReady(true);
@@ -99,7 +108,6 @@ export default function App() {
             </>
           )}
           {tab === 'log' && 'Flugbuch'}
-          {tab === 'fly' && 'Fliegen'}
           {tab === 'stats' && 'Auswertung'}
           {tab === 'settings' && 'Einstellungen'}
         </h1>
@@ -120,7 +128,8 @@ export default function App() {
             entries={entries}
             settings={settings}
             rec={rec}
-            onStartFlight={() => setTab('fly')}
+            recorder={recorder}
+            onStartFlight={() => setPreflight(true)}
             onOpenLog={() => setTab('log')}
             onOpenEntry={setEditEntry}
             onOpenMap={() => setNavOpen(true)}
@@ -136,23 +145,21 @@ export default function App() {
           />
         )}
         {tab === 'log' && (
-          <Logbook entries={entries} settings={settings} onChange={reloadEntries} menuOpen={logMenu} onMenuClose={() => setLogMenu(false)} onRecord={() => setTab('fly')} />
+          <Logbook entries={entries} settings={settings} onChange={reloadEntries} menuOpen={logMenu} onMenuClose={() => setLogMenu(false)} onRecord={() => { setTab('home'); setPreflight(true); }} />
         )}
-        {tab === 'fly' && <FlyView recorder={recorder} rec={rec} settings={settings} onSettings={updateSettings} onOpenNav={() => setNavOpen(true)} onShowLog={() => setTab('log')} />}
         {tab === 'stats' && <Stats entries={entries} settings={settings} />}
         {tab === 'settings' && <SettingsView settings={settings} onChange={updateSettings} onDataChanged={reloadEntries} recorder={recorder} onOpenNav={() => setNavOpen(true)} />}
       </div>
       <nav className="tabbar">
         {(
           [
-            ['home', <IconHome key="h" />, 'Start'],
+            ['home', <IconHome key="h" />, 'Übersicht'],
             ['log', <IconBook key="b" />, 'Flugbuch'],
-            ['fly', <IconPlane key="p" />, 'Fliegen'],
             ['stats', <IconStats key="s" />, 'Auswertung'],
             ['settings', <IconSliders key="e" />, 'Einstellungen'],
           ] as [Tab, JSX.Element, string][]
         ).map(([k, ico, label]) => (
-          <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>
+          <button key={k} className={tab === k ? 'active' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
             {ico}
             <span>{label}</span>
           </button>
@@ -165,6 +172,29 @@ export default function App() {
           onClose={(changed) => {
             setEditEntry(null);
             if (changed) reloadEntries();
+          }}
+        />
+      )}
+      {onboarding && (
+        <Onboarding
+          settings={settings}
+          onDone={(s) => {
+            updateSettings(s);
+            setOnboarding(false);
+            db.set('onboarded', true);
+          }}
+        />
+      )}
+      {preflight && !rec.active && (
+        <PreflightSheet
+          recorder={recorder}
+          settings={settings}
+          onSettings={updateSettings}
+          onClose={() => setPreflight(false)}
+          onStarted={() => {
+            setPreflight(false);
+            setTab('home');
+            setNavOpen(true);
           }}
         />
       )}

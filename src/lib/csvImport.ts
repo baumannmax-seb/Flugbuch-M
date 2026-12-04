@@ -94,7 +94,7 @@ export interface ParsedCsv {
 
 export function decodeFile(buf: ArrayBuffer): { text: string; encoding: string } {
   const utf8 = new TextDecoder('utf-8').decode(buf);
-  if (!utf8.includes('�')) return { text: utf8.replace(/^﻿/, ''), encoding: 'UTF-8' };
+  if (!utf8.includes('�')) return { text: utf8.replace(/^\uFEFF/, ''), encoding: 'UTF-8' };
   return { text: new TextDecoder('windows-1252').decode(buf), encoding: 'Windows-1252' };
 }
 

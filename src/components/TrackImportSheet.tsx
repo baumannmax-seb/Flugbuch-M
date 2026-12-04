@@ -47,7 +47,7 @@ export default function TrackImportSheet({ settings, onClose }: { settings: AppS
       <div className="sheet" onClick={(ev) => ev.stopPropagation()}>
         <div className="sheet-head">
           <h3>GPS-Track importieren</h3>
-          <button className="close-x" onClick={() => onClose(false)}>✕</button>
+          <button aria-label="Schließen" className="close-x" onClick={() => onClose(false)}>✕</button>
         </div>
         {!parsed && (
           <>

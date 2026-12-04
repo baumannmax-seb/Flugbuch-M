@@ -6,12 +6,12 @@ export default function AirfieldSearch({ onPick, placeholder = 'Flugplatz suchen
   const res = searchAirfields(q);
   return (
     <div>
-      <input autoFocus={autoFocus} value={q} placeholder={placeholder} onChange={(e) => setQ(e.target.value)} />
-      <div className="search-list">
+      <input autoFocus={autoFocus} aria-label={placeholder} type="search" value={q} placeholder={placeholder} onChange={(e) => setQ(e.target.value)} />
+      <div className="search-list" role="list">
         {res.map((a) => (
-          <div key={a.icao + a.lat} onClick={() => onPick(a)}>
+          <button type="button" key={a.icao + a.lat} role="listitem" onClick={() => onPick(a)}>
             <b>{a.icao}</b> {a.name} <span className="muted small">· {a.elevFt} ft</span>
-          </div>
+          </button>
         ))}
       </div>
     </div>

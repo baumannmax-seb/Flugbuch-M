@@ -9,6 +9,7 @@ import EntryForm, { emptyEntry } from './EntryForm';
 import CsvImportSheet from './CsvImportSheet';
 import TrackImportSheet from './TrackImportSheet';
 import RecIcon from './RecIcon';
+import { pressable } from '../lib/a11y';
 import AircraftArt, { defaultAircraft } from './AircraftArt';
 
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -98,7 +99,7 @@ export default function Logbook({
             return (
               <div key={e.id}>
                 {head && <div className="month">{head}</div>}
-                <div className="entry" onClick={() => setEdit({ entry: e, isNew: false })}>
+                <div className="entry" {...pressable(() => setEdit({ entry: e, isNew: false }))}>
                   <div className="route">
                     {e.from || '?'} → {e.to || '?'}
                     {e.source === 'gps' && <span className={`badge ${sim ? 'sim' : ''}`}>{sim ? 'SIM' : 'GPS'}</span>}
@@ -128,7 +129,7 @@ export default function Logbook({
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-head">
               <h3>Flugbuch</h3>
-              <button className="close-x" onClick={onMenuClose}>✕</button>
+              <button aria-label="Schließen" className="close-x" onClick={onMenuClose}>✕</button>
             </div>
             <div className="menu-list">
               <button onClick={() => { onMenuClose(); newEntry(); }}>＋ Flug manuell eintragen</button>

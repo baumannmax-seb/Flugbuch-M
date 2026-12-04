@@ -53,7 +53,7 @@ export default function CsvImportSheet({ existing, defaultPic, defaultUtc, onClo
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h3>Flugbuch importieren (CSV)</h3>
-          <button className="ghost close-x" onClick={() => onClose(false)}>✕</button>
+          <button aria-label="Schließen" className="ghost close-x" onClick={() => onClose(false)}>✕</button>
         </div>
         {!parsed && (
           <>

@@ -19,6 +19,8 @@ export interface RecorderState {
   snap: DetectorSnapshot | null;
   error: string | null;
   savedEntryId: string | null;
+  /** Hinweis an den Piloten, z.B. „Etappe gespeichert – Aufzeichnung läuft weiter“ */
+  info: string | null;
 }
 
 type Listener = (s: RecorderState) => void;
@@ -53,7 +55,7 @@ export class Recorder {
   private stopping = false;
   aircraftReg = '';
   crew: Crew = { role: 'PIC', instructor: '', student: '' };
-  state: RecorderState = { active: false, source: null, startedAt: null, last: null, points: [], snap: null, error: null, savedEntryId: null };
+  state: RecorderState = { active: false, source: null, startedAt: null, last: null, points: [], snap: null, error: null, savedEntryId: null, info: null };
 
   constructor(private getSettings: () => AppSettings, private onEntrySaved: (e: LogEntry) => void) {}
 
@@ -151,7 +153,7 @@ export class Recorder {
     clearActive(this.sessionId).catch(() => {});
     this.detector = this.newDetector();
     this.aircraftReg = this.aircraftReg || this.getSettings().defaultAircraft;
-    this.emit({ active: true, source, startedAt: Date.now(), points: [], last: null, snap: this.detector.snapshot(), error: null, savedEntryId: null });
+    this.emit({ active: true, source, startedAt: Date.now(), points: [], last: null, snap: this.detector.snapshot(), error: null, savedEntryId: null, info: null });
     if (source === 'gps') this.startGps();
     else this.startSim(simOpts!);
   }
@@ -189,7 +191,14 @@ export class Recorder {
       this.lastPersist = p.t;
       this.persist();
     }
-    if (this.detector.finished) this.stop();
+    if (this.detector.finished) this.stop({ auto: true });
+  }
+
+  /** Automatisches Flugende aufschieben (Countdown neu starten) */
+  postponeEnd() {
+    if (!this.detector || !this.state.active) return;
+    this.detector.postponeEnd();
+    this.emit({ snap: this.detector.snapshot(this.state.last?.t) });
   }
 
   /**
@@ -228,7 +237,7 @@ export class Recorder {
    * Schlägt das Speichern fehl (z. B. Speicher voll), bleibt die Aufzeichnung als „beendet, nicht gespeichert“
    * erhalten und wird beim nächsten App-Start erneut gespeichert – der Flug geht nicht verloren.
    */
-  async stop() {
+  async stop(opts: { auto?: boolean } = {}) {
     if (!this.state.active || this.stopping) return;
     this.stopping = true; // synchron sperren: stop() darf nur einmal pro Session laufen
     this.stopWatch?.();
@@ -275,6 +284,11 @@ export class Recorder {
       this.stopping = false;
     }
     this.emit({ active: false, snap, savedEntryId, error });
+    // Mehr-Etappen-Flug: nach automatisch erkanntem Flugende gleich die nächste Etappe aufzeichnen
+    if (opts.auto && savedEntryId && !error && this.state.source === 'gps' && this.getSettings().multiLeg) {
+      this.start('gps');
+      this.emit({ savedEntryId, info: 'Etappe gespeichert – die Aufzeichnung läuft weiter für die nächste Etappe.' });
+    }
   }
 }
 

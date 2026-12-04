@@ -91,7 +91,7 @@ export function AircraftSettings({ settings, onChange }: { settings: AppSettings
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-head">
               <h3>Bild für {current.reg}</h3>
-              <button className="close-x" onClick={() => setPicking(null)}>✕</button>
+              <button aria-label="Schließen" className="close-x" onClick={() => setPicking(null)}>✕</button>
             </div>
             <div className="art-grid">
               {ARTWORK.map((art) => (

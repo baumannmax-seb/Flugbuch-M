@@ -80,3 +80,50 @@ describe('Recorder – laufende Sicherung', () => {
     expect((await db.kvKeys()).filter((k) => k.startsWith('activeChunk:') || k === 'activeSession')).toEqual([]);
   });
 });
+
+describe('Recorder – Flugende', () => {
+  const run = async (multiLeg: boolean, postpone = false) => {
+    const saved: LogEntry[] = [];
+    const r = new Recorder(() => ({ ...DEFAULT_APP_SETTINGS, multiLeg }), (e) => saved.push(e));
+    r.start('gps');
+    const feed = (r as unknown as { onPoint: (p: GpsPoint) => void }).onPoint.bind(r);
+    const pts = buildScenario(50, 8.5, 400, 250, Date.UTC(2026, 5, 2, 10));
+    let postponed = false;
+    for (const p of pts) {
+      if (!r.state.active) break;
+      feed(p);
+      const left = r.state.snap?.endsInMs;
+      if (postpone && !postponed && left != null && left < 30000) {
+        postponed = true;
+        r.postponeEnd();
+        expect(r.state.snap?.endsInMs).toBe(DEFAULT_APP_SETTINGS.detector.flightEndSec * 1000);
+      }
+    }
+    await new Promise((res) => setTimeout(res, 20));
+    return { r, saved, postponed };
+  };
+
+  it('zeigt die Restzeit bis zum automatischen Flugende und speichert danach', async () => {
+    const { r, saved } = await run(false);
+    expect(saved).toHaveLength(1);
+    expect(r.state.active).toBe(false);
+  });
+
+  it('Mehr-Etappen: nach dem automatischen Flugende läuft die Aufzeichnung weiter', async () => {
+    const { r, saved } = await run(true);
+    expect(saved).toHaveLength(1);
+    expect(r.state.active).toBe(true);
+    expect(r.state.info).toMatch(/nächste Etappe/);
+    expect(r.state.points).toHaveLength(0);
+    await r.stop(); // ohne Start → kein weiterer Eintrag
+    expect(saved).toHaveLength(1);
+  });
+
+  it('„Noch nicht beenden“ schiebt das Flugende auf', async () => {
+    const { r, saved, postponed } = await run(false, true);
+    expect(postponed).toBe(true);
+    // Szenario endet, bevor die verlängerte Wartezeit abläuft → Aufzeichnung läuft noch
+    expect(r.state.active).toBe(true);
+    expect(saved).toHaveLength(0);
+  });
+});
