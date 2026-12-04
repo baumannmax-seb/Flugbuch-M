@@ -5,15 +5,32 @@
 name: iOS Build
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Mac-Typ (bei „not acquired“/Wartezeit den anderen wählen)'
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-latest
 jobs:
   build:
-    runs-on: macos-latest
+    # GitHubs ARM-Macs (macos-latest) sind zeitweise ausgelastet und brechen nach 15 min Wartezeit ab;
+    # die Intel-Macs laufen über einen eigenen Pool.
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Neueste Xcode-Version wählen
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          echo "Xcode: $X"
+          sudo xcode-select -s "$X"
+          xcodebuild -version
       - run: npm ci
       - run: npm test
       - run: npm run build
