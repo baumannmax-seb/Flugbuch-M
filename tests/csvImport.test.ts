@@ -69,3 +69,22 @@ describe('CSV-Import mit Zeitzone', () => {
     expect(e.flightMin).toBe(40);
   });
 });
+
+describe('Flugzeit / Betriebszeit wie b4takeoff (EASA)', () => {
+  it('b4takeoff: „Flugzeit“ = Off-/On-Block, „Betriebszeit“ = Start–Landung', () => {
+    const csv = `Datum;Kennzeichen;Startort;Landeort;Offblock;Startzeit;Landezeit;Onblock;Betriebszeit;Flugzeit;Landungen\n05.12.2026;D-MCJD;EDSH;EDTY;13:53;14:00;14:14;14:14;0:14;0:21;1`;
+    const p = parseCsv(csv);
+    const m = autoMap(p.headers, p.rows);
+    const e = buildEntries(p, m, { durationUnit: 'auto', defaultPic: '' }).entries[0];
+    expect(e.blockMin).toBe(21);
+    expect(e.flightMin).toBe(14);
+  });
+
+  it('eigener Export (neue Spaltennamen) wird richtig wieder eingelesen', () => {
+    const csv = `Datum;Kennzeichen;Von;Nach;Flugzeit (min, Off-/On-Block);Betriebszeit (min, Start–Landung);Landungen\n26.11.2026;D-MXYZ;EDFE;EDFZ;15;12;2`;
+    const p = parseCsv(csv);
+    const e = buildEntries(p, autoMap(p.headers, p.rows), { durationUnit: 'auto', defaultPic: '' }).entries[0];
+    expect(e.blockMin).toBe(15);
+    expect(e.flightMin).toBe(12);
+  });
+});

@@ -8,7 +8,7 @@ const ORDER = ['offBlock', 'takeoff', 'landing', 'onBlock'] as const;
  * Zeiten in die Reihenfolge Off-Block ≤ Start ≤ Landung ≤ On-Block bringen. Die erste vorhandene Zeit behält
  * ihren Tag; jede folgende wird auf den ersten passenden Zeitpunkt nach der vorherigen gelegt – liegt die
  * Uhrzeit davor, war Mitternacht dazwischen (z.B. Start 23:40, Landung 00:25 → nächster Tag).
- * Flug- und Blockzeit werden aus den Zeiten berechnet, wenn beide Zeiten vorhanden sind.
+ * Flugzeit (Off-/On-Block) und Betriebszeit (Start–Landung) werden aus den Zeiten berechnet, wenn beide Zeiten vorhanden sind.
  */
 export function normalizeTimes(e: LogEntry): LogEntry {
   const n: LogEntry = { ...e };
@@ -48,8 +48,8 @@ export function checkEntry(e: LogEntry, now = Date.now()): string[] {
   const w: string[] = [];
   if (!e.aircraftReg.trim()) w.push('Kennzeichen fehlt.');
   if (!e.from.trim() || !e.to.trim()) w.push('Start- oder Zielplatz fehlt.');
-  if (e.flightMin <= 0 && e.blockMin <= 0) w.push('Keine Flug- oder Blockzeit eingetragen.');
-  if (e.blockMin > 0 && e.flightMin > e.blockMin) w.push('Flugzeit ist länger als die Blockzeit.');
+  if (e.flightMin <= 0 && e.blockMin <= 0) w.push('Keine Flugzeit eingetragen.');
+  if (e.blockMin > 0 && e.flightMin > e.blockMin) w.push('Betriebszeit (Start–Landung) ist länger als die Flugzeit (Off-/On-Block).');
   if (Math.max(e.flightMin, e.blockMin) > 16 * 60) w.push('Ungewöhnlich lange Flugzeit (über 16 h) – Uhrzeiten prüfen.');
   if (e.touchAndGos > e.landings) w.push('Mehr Touch-and-Gos als Landungen – Touch-and-Gos sind in den Landungen enthalten.');
   if (e.landings === 0 && e.flightMin > 0 && e.role !== 'PAX') w.push('Keine Landung eingetragen.');

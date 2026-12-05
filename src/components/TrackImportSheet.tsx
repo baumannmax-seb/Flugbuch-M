@@ -80,11 +80,11 @@ export default function TrackImportSheet({ settings, onSettings, onClose }: { se
                     <div className="serif" style={{ fontSize: 24, fontWeight: 700 }}>{e.from || '?'} → {e.to || '?'}</div>
                     <div className="muted">{fmtDate(e.date)} · Start {fmtTime(e.takeoff)} · Landung {fmtTime(e.landing)}</div>
                     <div className="kpis" style={{ borderBottom: 0, marginTop: 8 }}>
-                      <div className="kpi"><div className="v">{fmtDuration(e.flightMin * 60000)}</div><div className="l">Flugzeit</div></div>
+                      <div className="kpi"><div className="v">{fmtDuration(e.blockMin * 60000)}</div><div className="l">Flugzeit</div></div>
                       <div className="kpi"><div className="v">{e.landings}</div><div className="l">Landungen</div></div>
                       <div className="kpi"><div className="v">{e.touchAndGos}</div><div className="l">Touch&Go</div></div>
                     </div>
-                    <div className="small muted">Off-Block {fmtTime(e.offBlock)} · On-Block {fmtTime(e.onBlock)} · Blockzeit {fmtDuration(e.blockMin * 60000)}</div>
+                    <div className="small muted">Off-Block {fmtTime(e.offBlock)} · On-Block {fmtTime(e.onBlock)} · Betriebszeit {fmtDuration(e.flightMin * 60000)}</div>
                   </div>
                 ))}
               </>

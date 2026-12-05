@@ -45,8 +45,9 @@ const COLS = (): [string, (e: LogEntry) => string | number][] => [
   [`Start (${tzLabel()})`, (e) => fmtTime(e.takeoff)],
   [`Landung (${tzLabel()})`, (e) => fmtTime(e.landing)],
   [`On-Block (${tzLabel()})`, (e) => fmtTime(e.onBlock)],
-  ['Flugzeit (min)', (e) => e.flightMin],
-  ['Blockzeit (min)', (e) => e.blockMin],
+  // Begriffe nach EASA / b4takeoff
+  ['Flugzeit (min, Off-/On-Block)', (e) => e.blockMin],
+  ['Betriebszeit (min, Start–Landung)', (e) => e.flightMin],
   ['Landungen', (e) => e.landings],
   ['Touch-and-Go', (e) => e.touchAndGos],
   ['PIC', (e) => e.pic],
