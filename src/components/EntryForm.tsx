@@ -5,7 +5,7 @@ import { exportGpx } from '../lib/export';
 import type { AppSettings } from '../lib/settings';
 import TrackMap from './TrackMap';
 import AircraftArt from './AircraftArt';
-import InstructorPicker, { addInstructor } from './InstructorPicker';
+import InstructorPicker, { addInstructor, PilotPicker } from './InstructorPicker';
 import { checkEntry, setClock, shiftToDate } from '../lib/entryCheck';
 import { dateFromInput, fmtDate, fmtTime, parts, toDateInput, toTimeInput, tzLabel } from '../lib/time';
 import { applyTrackValues, parseTrackFile, trackForEntry, type TrackForEntry } from '../lib/trackImport';
@@ -45,6 +45,8 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
   /** nachträglich gewählter GPS-Track (wird erst mit „Speichern“ angehängt) */
   const [pending, setPending] = useState<(TrackForEntry & { file: string }) | null>(null);
   const [trackErr, setTrackErr] = useState<string | null>(null);
+  // eingetragene Flug-/Betriebszeit beim Übernehmen behalten (abgerechnete Hobbs-Zeit weicht oft vom Track ab)
+  const [keepTimes, setKeepTimes] = useState(initial.blockMin > 0 || initial.flightMin > 0);
   // Ungespeicherte Änderungen? (neuer Eintrag: jede Abweichung vom leeren Formular)
   const dirty = JSON.stringify(e) !== JSON.stringify(initial) || !!pending;
 
@@ -54,7 +56,7 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
       const r = trackForEntry(parseTrackFile(await f.text(), f.name), e, settings);
       setPending({ ...r, file: f.name });
       // Eintrag ohne Zeiten (z. B. nur Datum/Dauer): erkannte Werte gleich übernehmen
-      if (r.detected.takeoff != null && e.takeoff == null && e.landing == null) setE((p) => applyTrackValues(p, r.detected));
+      if (r.detected.takeoff != null && e.takeoff == null && e.landing == null) setE((p) => applyTrackValues(p, r.detected, keepTimes));
     } catch (err) {
       setPending(null);
       setTrackErr((err as Error).message);
@@ -124,10 +126,17 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
               {pending.file} · {pending.track.points.length} Punkte
               {pending.flightsInFile > 1 && ` · ${pending.flightsInFile} Flüge in der Datei, der passende ist gewählt`}
             </p>
-            {pending.mismatch && (
+            {pending.mismatch ? (
               <div className="err" role="alert" style={{ marginBottom: 6 }}>
-                Track passt zeitlich nicht zum Eintrag (Track vom {fmtDate(pending.track.points[0].t)}, {fmtTime(pending.track.points[0].t)}–{fmtTime(pending.track.points[pending.track.points.length - 1].t)} {tzLabel()}). Richtige Datei?
+                Der Track ist vom {fmtDate(pending.track.points[0].t)} ({fmtTime(pending.track.points[0].t)}–{fmtTime(pending.track.points[pending.track.points.length - 1].t)} {tzLabel()}) – ein anderer Tag als der Eintrag. Richtige Datei? Anhängen geht trotzdem.
               </div>
+            ) : (
+              pending.deviationMin != null &&
+              pending.deviationMin > 2 && (
+                <p className="small info-note" style={{ margin: '0 0 6px' }}>
+                  Die Uhrzeiten weichen bis zu {pending.deviationMin} min vom Track ab – bei abgerechneter Zeit (Hobbs) oder gerundeten Uhrzeiten normal.
+                </p>
+              )
             )}
             {pending.detected.takeoff != null ? (
               <>
@@ -144,9 +153,12 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
                     <tr><td>Landungen</td><td>{e.landings}{e.touchAndGos ? ` (${e.touchAndGos} T&G)` : ''}</td><td>{pending.detected.landings}{pending.detected.touchAndGos ? ` (${pending.detected.touchAndGos} T&G)` : ''}</td></tr>
                   </tbody>
                 </table>
+                <label className="check-row small" style={{ marginTop: 6 }}>
+                  <input type="checkbox" checked={keepTimes} onChange={(ev) => setKeepTimes(ev.target.checked)} /> Eingetragene Flug- und Betriebszeit behalten (z. B. abgerechnete Hobbs-Zeit) – nur Uhrzeiten, Landungen und Plätze übernehmen
+                </label>
                 <div className="row" style={{ marginTop: 6 }}>
                   <button type="button" onClick={() => setPending(null)}>Andere Datei / verwerfen</button>
-                  <button type="button" onClick={() => setE((p) => applyTrackValues(p, pending.detected))}>Werte aus Track übernehmen</button>
+                  <button type="button" onClick={() => setE((p) => applyTrackValues(p, pending.detected, keepTimes))}>Werte aus Track übernehmen</button>
                 </div>
               </>
             ) : (
@@ -155,7 +167,7 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
                 <button type="button" onClick={() => setPending(null)}>Verwerfen</button>
               </div>
             )}
-            <p className="small muted" style={{ margin: '6px 0 0' }}>Die Strecke wird mit „Speichern“ an den Flug angehängt.</p>
+            <p className="small muted" style={{ margin: '6px 0 0' }}>Die Strecke wird mit „Speichern“ an den Flug angehängt – auch ohne „Werte übernehmen“; dann bleibt der Eintrag unverändert.</p>
           </div>
         ) : (
           e.aircraftReg && (
@@ -242,10 +254,7 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
         </div>
         <p className="small muted" style={{ marginTop: -4 }}>Flugzeit {fmtDuration(e.blockMin * 60000)} h (Off-/On-Block) · Betriebszeit {fmtDuration(e.flightMin * 60000)} h (Start–Landung)</p>
         <div className="grid2">
-          <label>
-            PIC / Pilot
-            <input list="name-list" value={e.pic} onChange={(ev) => set('pic', ev.target.value)} />
-          </label>
+          <PilotPicker value={e.pic} settings={settings} onChange={(v) => set('pic', v)} onSettings={onSettings} />
           {e.role === 'DUAL' && (
             <InstructorPicker value={e.instructor ?? ''} instructors={settings.instructors} onChange={(v) => set('instructor', v)} onAdd={(i) => onSettings(addInstructor(settings, i))} />
           )}

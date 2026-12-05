@@ -89,7 +89,18 @@ describe('GPS-Track nachträglich zu einem Eintrag', () => {
   it('warnt, wenn der Track nicht zum Eintrag passt', () => {
     const r = trackForEntry(parseTrackFile(b4t, 'x.kml'), { ...manual, date: Date.UTC(2026, 5, 3, 12) }, DEFAULT_APP_SETTINGS);
     expect(r.mismatch).toBe(true);
-    const withTimes = { ...manual, offBlock: Date.UTC(2026, 5, 1, 15), takeoff: Date.UTC(2026, 5, 1, 15, 5), landing: Date.UTC(2026, 5, 1, 15, 30), onBlock: Date.UTC(2026, 5, 1, 15, 35) };
-    expect(trackForEntry(parseTrackFile(b4t, 'x.kml'), withTimes, DEFAULT_APP_SETTINGS).mismatch).toBe(true);
+  });
+
+  it('abweichende Zeiten (Hobbs) sind kein Problem; Flugzeit kann behalten werden', () => {
+    // Eintrag am selben Tag, aber Uhrzeiten ganz anders (z. B. abgerechnete Zeit / Ortszeit statt UTC)
+    const hobbs = { ...manual, offBlock: Date.UTC(2026, 5, 1, 10), takeoff: Date.UTC(2026, 5, 1, 10, 5), landing: Date.UTC(2026, 5, 1, 10, 30), onBlock: Date.UTC(2026, 5, 1, 10, 36), blockMin: 36, flightMin: 25 };
+    const r = trackForEntry(parseTrackFile(b4t, 'x.kml'), hobbs, DEFAULT_APP_SETTINGS);
+    expect(r.mismatch).toBe(false);
+    expect(r.deviationMin).toBeGreaterThan(30);
+    const kept = applyTrackValues(hobbs, r.detected, true);
+    expect(kept.blockMin).toBe(36);
+    expect(kept.flightMin).toBe(25);
+    expect(kept.takeoff).toBe(r.detected.takeoff);
+    expect(applyTrackValues(hobbs, r.detected, false).blockMin).toBe(r.detected.blockMin);
   });
 });
