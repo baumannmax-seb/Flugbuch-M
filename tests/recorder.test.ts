@@ -102,7 +102,10 @@ describe('Recorder – Flugende', () => {
         expect(r.state.snap?.endsInMs).toBe(DEFAULT_APP_SETTINGS.detector.flightEndSec * 1000);
       }
     }
-    await new Promise((res) => setTimeout(res, 20));
+    // automatisches Flugende speichert asynchron – warten, bis das Speichern fertig ist (statt fester Wartezeit;
+    // auf langsamen Rechnern wie dem macOS-Runner reichen ein paar Millisekunden nicht)
+    await vi.waitFor(() => expect((r as unknown as { stopping: boolean }).stopping).toBe(false), { timeout: 5000 });
+    await new Promise((res) => setTimeout(res, 0));
     return { r, saved, postponed };
   };
 
