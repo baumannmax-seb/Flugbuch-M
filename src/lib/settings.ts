@@ -33,6 +33,8 @@ export interface AppSettings {
   pilotName: string;
   aircraft: AircraftCfg[];
   instructors: Instructor[];
+  /** weitere Piloten (PIC) zur Auswahl, z. B. Vereinskameraden */
+  pilots: { name: string }[];
   defaultInstructor: string;
   defaultAircraft: string; // reg
   detector: Omit<DetectorSettings, 'fieldElevationFt'>;
@@ -66,6 +68,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   pilotName: '',
   aircraft: [],
   instructors: [],
+  pilots: [],
   defaultInstructor: '',
   defaultAircraft: '',
   detector: { ...DEFAULT_SETTINGS },

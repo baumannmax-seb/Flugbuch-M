@@ -389,6 +389,8 @@ export interface Crew {
   role: LogEntry['role'];
   instructor: string;
   student: string;
+  /** PIC, wenn nicht der eigene Name (z. B. beim Import fremder Flüge) */
+  pic?: string;
 }
 
 /** Ein Flug (Start bis Full-Stop-Landung) als Ausschnitt der Aufzeichnung */
@@ -505,7 +507,7 @@ export function buildEntry(snap: DetectorSnapshot, points: GpsPoint[], trackId: 
     blockMin: offBlock && onBlock ? Math.round((onBlock - offBlock) / 60000) : 0,
     landings: landings.length,
     touchAndGos: snap.touchAndGos,
-    pic: crew?.role === 'DUAL' && crew.instructor ? crew.instructor : settings.pilotName,
+    pic: crew?.pic || (crew?.role === 'DUAL' && crew.instructor ? crew.instructor : settings.pilotName),
     role: crew?.role ?? 'PIC',
     instructor: crew?.role === 'DUAL' ? crew.instructor : undefined,
     student: crew?.role === 'FI' ? crew.student : undefined,

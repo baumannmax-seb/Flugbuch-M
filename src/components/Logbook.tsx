@@ -155,8 +155,8 @@ export default function Logbook({
       {importing && (
         <CsvImportSheet
           existing={entries}
-          defaultPic={settings.pilotName}
-          defaultUtc={settings.logbook.utc}
+          settings={settings}
+          onSettings={onSettings}
           onClose={(imported) => {
             setImporting(false);
             if (imported) onChange();

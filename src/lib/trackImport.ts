@@ -189,8 +189,10 @@ export interface TrackForEntry {
   detected: LogEntry;
   /** Anzahl erkannter Flüge in der Datei */
   flightsInFile: number;
-  /** Datei passt zeitlich nicht zum Eintrag (anderer Tag / keine Überschneidung) */
+  /** Datei stammt offenbar von einem anderen Tag (mehr als 14 h vom Eintrag entfernt) */
   mismatch: boolean;
+  /** größte Abweichung der Uhrzeiten Eintrag ↔ Track in Minuten (null, wenn der Eintrag keine Uhrzeiten hat) */
+  deviationMin: number | null;
 }
 
 /**
@@ -215,14 +217,29 @@ export function trackForEntry(parsed: ParsedTrack, entry: LogEntry, settings: Ap
   };
   const distTo = (f: (typeof flights)[number]) => Math.abs((f.entry.takeoff ?? span(f)[0]) - (entry.takeoff ?? a ?? entry.date));
   const best = [...flights].sort((x, y) => overlap(y) - overlap(x) || distTo(x) - distTo(y))[0];
-  const sameDay = new Date(best.track.points[0].t).toISOString().slice(0, 10) === new Date(entry.date).toISOString().slice(0, 10);
-  const mismatch = a != null && b != null ? overlap(best) === 0 : !sameDay;
-  return { track: best.track, detected: best.entry, flightsInFile: flights.length, mismatch };
+  // Abweichende Zeiten (z. B. abgerechnete Hobbs-Zeit, gerundete Uhrzeiten) sind normal – gewarnt wird nur,
+  // wenn der Track offensichtlich von einem anderen Tag stammt
+  const [s0, s1] = span(best);
+  const ref = a ?? entry.takeoff ?? entry.date;
+  const mismatch = overlap(best) === 0 && Math.min(Math.abs(s0 - ref), Math.abs(s1 - ref)) > 14 * 3600000;
+  const pairs: [number | null, number | null][] = [
+    [entry.offBlock, best.entry.offBlock],
+    [entry.takeoff, best.entry.takeoff],
+    [entry.landing, best.entry.landing],
+    [entry.onBlock, best.entry.onBlock],
+  ];
+  const diffs = pairs.filter((p): p is [number, number] => p[0] != null && p[1] != null).map(([x, y]) => Math.abs(x - y) / 60000);
+  const deviationMin = diffs.length ? Math.round(Math.max(...diffs)) : null;
+  return { track: best.track, detected: best.entry, flightsInFile: flights.length, mismatch, deviationMin };
 }
 
-/** Erkannte Werte in den Eintrag übernehmen (Zeiten, Landungen, Plätze, T&G-Zeiten in der Bemerkung) */
-export function applyTrackValues(e: LogEntry, det: LogEntry): LogEntry {
+/**
+ * Erkannte Werte in den Eintrag übernehmen (Uhrzeiten, Landungen, Plätze, T&G-Zeiten in der Bemerkung).
+ * `keepDurations`: eingetragene Flug- und Betriebszeit behalten (z. B. abgerechnete Hobbs-Zeit).
+ */
+export function applyTrackValues(e: LogEntry, det: LogEntry, keepDurations = false): LogEntry {
   const tg = det.remarks.match(/\d+× Touch-and-Go[^·]*/)?.[0]?.trim();
+  const keep = keepDurations && (e.blockMin > 0 || e.flightMin > 0);
   return {
     ...e,
     date: det.date,
@@ -230,8 +247,8 @@ export function applyTrackValues(e: LogEntry, det: LogEntry): LogEntry {
     takeoff: det.takeoff,
     landing: det.landing,
     onBlock: det.onBlock,
-    flightMin: det.flightMin,
-    blockMin: det.blockMin,
+    flightMin: keep ? e.flightMin : det.flightMin,
+    blockMin: keep ? e.blockMin : det.blockMin,
     landings: det.landings,
     touchAndGos: det.touchAndGos,
     from: det.from || e.from,

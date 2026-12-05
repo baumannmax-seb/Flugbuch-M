@@ -2,8 +2,12 @@ import { useMemo, useState } from 'react';
 import { db, type LogEntry } from '../lib/db';
 import { autoMap, buildEntries, decodeFile, dupKey, FIELD_LABELS, parseCsv, type FieldKey, type Mapping, type ParsedCsv } from '../lib/csvImport';
 import { fmtDate, fmtDuration, fmtTime } from '../lib/geo';
+import type { AppSettings } from '../lib/settings';
+import { PilotPicker } from './InstructorPicker';
 
-export default function CsvImportSheet({ existing, defaultPic, defaultUtc, onClose }: { existing: LogEntry[]; defaultPic: string; defaultUtc: boolean; onClose: (imported: boolean) => void }) {
+export default function CsvImportSheet({ existing, settings, onSettings, onClose }: { existing: LogEntry[]; settings: AppSettings; onSettings: (s: AppSettings) => void; onClose: (imported: boolean) => void }) {
+  const [defaultPic, setDefaultPic] = useState(settings.pilotName);
+  const defaultUtc = settings.logbook.utc;
   const [parsed, setParsed] = useState<ParsedCsv | null>(null);
   const [fileName, setFileName] = useState('');
   const [map, setMap] = useState<Mapping>({});
@@ -104,6 +108,13 @@ export default function CsvImportSheet({ existing, defaultPic, defaultUtc, onClo
                   <option value="lt">Ortszeit</option>
                 </select>
               </label>
+              <PilotPicker
+                label={map.pic !== undefined ? 'PIC, wo die Spalte leer ist' : 'PIC für alle Flüge (keine PIC-Spalte)'}
+                value={defaultPic}
+                settings={settings}
+                onChange={setDefaultPic}
+                onSettings={onSettings}
+              />
             </div>
 
             <div className="card">

@@ -4,7 +4,7 @@ import type { AppSettings } from '../lib/settings';
 import { analyzeTrack, parseTrackFile, type ParsedTrack } from '../lib/trackImport';
 import { fmtDate, fmtDuration, fmtTime } from '../lib/geo';
 import TrackMap from './TrackMap';
-import InstructorPicker, { addInstructor } from './InstructorPicker';
+import InstructorPicker, { addInstructor, PilotPicker } from './InstructorPicker';
 
 /** GPS-Track (GPX, KML, IGC, Flightradar24) importieren → Flugbucheintrag mit Strecke */
 export default function TrackImportSheet({ settings, onSettings, onClose }: { settings: AppSettings; onSettings: (s: AppSettings) => void; onClose: (imported: boolean) => void }) {
@@ -14,6 +14,7 @@ export default function TrackImportSheet({ settings, onSettings, onClose }: { se
   const [reg, setReg] = useState(settings.defaultAircraft || settings.aircraft[0]?.reg || '');
   const [role, setRole] = useState<'PIC' | 'DUAL' | 'FI'>('PIC');
   const [instructor, setInstructor] = useState(settings.defaultInstructor);
+  const [pic, setPic] = useState(settings.pilotName);
   const [busy, setBusy] = useState(false);
 
   const onFile = async (f: File) => {
@@ -28,8 +29,8 @@ export default function TrackImportSheet({ settings, onSettings, onClose }: { se
   };
 
   const result = useMemo(
-    () => (parsed ? analyzeTrack(parsed, settings, reg, { role, instructor, student: '' }, fileName) : null),
-    [parsed, settings, reg, role, instructor, fileName]
+    () => (parsed ? analyzeTrack(parsed, settings, reg, { role, instructor, student: '', pic: role === 'DUAL' ? undefined : pic }, fileName) : null),
+    [parsed, settings, reg, role, instructor, pic, fileName]
   );
 
   const save = async () => {
@@ -106,11 +107,12 @@ export default function TrackImportSheet({ settings, onSettings, onClose }: { se
                 </select>
               </label>
             </div>
+            {role !== 'DUAL' && <PilotPicker value={pic} settings={settings} onChange={setPic} onSettings={onSettings} />}
             {role === 'DUAL' && <InstructorPicker value={instructor} instructors={settings.instructors} onChange={setInstructor} onAdd={(i) => onSettings(addInstructor(settings, i))} />}
             <p className="small muted">Plätze, Zeiten und Landungen lassen sich nach dem Import im Eintrag noch korrigieren.</p>
             <div className="row">
               <button onClick={() => setParsed(null)}>Andere Datei</button>
-              <button className="primary" disabled={busy || result.snap.takeoffs === 0 || (role === 'DUAL' && !instructor)} onClick={save}>{n > 1 ? `${n} Flüge übernehmen` : 'Ins Flugbuch übernehmen'}</button>
+              <button className="primary" disabled={busy || result.snap.takeoffs === 0 || (role === 'DUAL' ? !instructor : !pic)} onClick={save}>{n > 1 ? `${n} Flüge übernehmen` : 'Ins Flugbuch übernehmen'}</button>
             </div>
           </>
         )}

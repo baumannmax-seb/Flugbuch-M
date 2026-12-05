@@ -10,63 +10,80 @@ export function addInstructor(settings: AppSettings, i: Instructor): AppSettings
   };
 }
 
+/** Pilot in den Einstellungen hinterlegen */
+export function addPilot(settings: AppSettings, name: string): AppSettings {
+  return { ...settings, pilots: [...(settings.pilots ?? []).filter((x) => x.name !== name), { name }] };
+}
+
+interface Option {
+  name: string;
+  /** Zusatz in der Auswahl, z. B. „(ich)“ */
+  note?: string;
+}
+
 /**
- * Auswahl aus den hinterlegten Fluglehrern – kein Freitext. „+ Neuer Fluglehrer …“ legt einen neuen an
- * (Name, optional Lizenznummer), speichert ihn in den Einstellungen und wählt ihn aus.
- * Ein schon im Eintrag stehender Name, der nicht (mehr) in der Liste ist, bleibt wählbar.
+ * Auswahl einer Person aus einer Liste – kein Freitext. „+ Neu …“ legt eine neue Person an (Name, optional
+ * Lizenznummer), gibt sie über `onAdd` zum Speichern weiter und wählt sie aus. Ein schon eingetragener Name,
+ * der nicht (mehr) in der Liste steht, bleibt wählbar.
  */
-export default function InstructorPicker({
+export function PersonPicker({
   value,
-  instructors,
+  options,
   onChange,
   onAdd,
-  label = 'Fluglehrer',
+  label,
+  newLabel,
+  withLicense = false,
 }: {
   value: string;
-  instructors: Instructor[];
+  options: Option[];
   onChange: (v: string) => void;
-  onAdd: (i: Instructor) => void;
-  label?: string;
+  onAdd: (name: string, license: string) => void;
+  label: string;
+  /** z. B. „Neuer Fluglehrer“ */
+  newLabel: string;
+  withLicense?: boolean;
 }) {
-  const known = instructors.some((i) => i.name === value);
+  const known = options.some((o) => o.name === value);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [lic, setLic] = useState('');
-  const exists = instructors.some((i) => i.name.toLowerCase() === name.trim().toLowerCase());
+  const hit = options.find((o) => o.name.toLowerCase() === name.trim().toLowerCase());
 
   const add = () => {
     const n = name.trim();
     if (!n) return;
-    const hit = instructors.find((i) => i.name.toLowerCase() === n.toLowerCase());
-    if (!hit) onAdd({ name: n, license: lic.trim() });
+    if (!hit) onAdd(n, lic.trim());
     onChange(hit?.name ?? n);
     setAdding(false);
     setName('');
     setLic('');
   };
+  const enter = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      add();
+    }
+  };
 
   if (adding) {
     return (
-      <div className="fi-add" role="group" aria-label="Neuen Fluglehrer anlegen">
-        <div className="fi-add-title">Neuer Fluglehrer</div>
+      <div className="fi-add" role="group" aria-label={`${newLabel} anlegen`}>
+        <div className="fi-add-title">{newLabel}</div>
         <label>
           Name
-          <input
-            autoFocus
-            value={name}
-            placeholder="Vor- und Nachname"
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())}
-          />
+          <input autoFocus value={name} placeholder="Vor- und Nachname" onChange={(e) => setName(e.target.value)} onKeyDown={enter} />
         </label>
-        <label>
-          Lizenznummer (optional)
-          <input value={lic} placeholder="z. B. DE.FCL.12345" onChange={(e) => setLic(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} />
-        </label>
-        {exists && <p className="small muted" style={{ margin: '2px 0 0' }}>Schon in der Liste – wird ausgewählt.</p>}
+        {withLicense && (
+          <label>
+            Lizenznummer (optional)
+            <input value={lic} placeholder="z. B. DE.FCL.12345" onChange={(e) => setLic(e.target.value)} onKeyDown={enter} />
+          </label>
+        )}
+        {hit && <p className="small muted" style={{ margin: '2px 0 0' }}>Schon in der Liste – wird ausgewählt.</p>}
         <div className="row">
           <button type="button" onClick={() => setAdding(false)}>Abbrechen</button>
-          <button type="button" className="primary" disabled={!name.trim()} onClick={add}>{exists ? 'Auswählen' : 'Hinzufügen'}</button>
+          <button type="button" className="primary" disabled={!name.trim()} onClick={add}>{hit ? 'Auswählen' : 'Hinzufügen'}</button>
         </div>
       </div>
     );
@@ -84,11 +101,48 @@ export default function InstructorPicker({
       >
         {!value && <option value="">– wählen –</option>}
         {value && !known && <option value={value}>{value} (nicht in der Liste)</option>}
-        {instructors.map((i) => (
-          <option key={i.name} value={i.name}>{i.name}</option>
+        {options.map((o) => (
+          <option key={o.name} value={o.name}>{o.name}{o.note ? ` ${o.note}` : ''}</option>
         ))}
-        <option value="__new">+ Neuer Fluglehrer …</option>
+        <option value="__new">+ {newLabel} …</option>
       </select>
     </label>
   );
+}
+
+/** Fluglehrer: Auswahl aus den hinterlegten Fluglehrern oder neu anlegen */
+export default function InstructorPicker({
+  value,
+  instructors,
+  onChange,
+  onAdd,
+  label = 'Fluglehrer',
+}: {
+  value: string;
+  instructors: Instructor[];
+  onChange: (v: string) => void;
+  onAdd: (i: Instructor) => void;
+  label?: string;
+}) {
+  return (
+    <PersonPicker
+      value={value}
+      options={instructors.map((i) => ({ name: i.name }))}
+      onChange={onChange}
+      onAdd={(name, license) => onAdd({ name, license })}
+      label={label}
+      newLabel="Neuer Fluglehrer"
+      withLicense
+    />
+  );
+}
+
+/** Pilot (PIC): eigener Name, hinterlegte Piloten und Fluglehrer – oder neu anlegen */
+export function PilotPicker({ value, settings, onChange, onSettings, label = 'PIC / Pilot' }: { value: string; settings: AppSettings; onChange: (v: string) => void; onSettings: (s: AppSettings) => void; label?: string }) {
+  const opts: Option[] = [];
+  const push = (name: string, note?: string) => name && !opts.some((o) => o.name === name) && opts.push({ name, note });
+  push(settings.pilotName, '(ich)');
+  for (const p of settings.pilots ?? []) push(p.name);
+  for (const i of settings.instructors) push(i.name, '(Fluglehrer)');
+  return <PersonPicker value={value} options={opts} onChange={onChange} onAdd={(name) => onSettings(addPilot(settings, name))} label={label} newLabel="Neuer Pilot" />;
 }
