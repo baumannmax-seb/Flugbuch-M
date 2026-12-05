@@ -151,7 +151,7 @@ export default function App() {
           />
         )}
         {tab === 'log' && (
-          <Logbook entries={entries} settings={settings} onChange={reloadEntries} menuOpen={logMenu} onMenuClose={() => setLogMenu(false)} onRecord={() => { setTab('home'); setPreflight(true); }} />
+          <Logbook entries={entries} settings={settings} onSettings={updateSettings} onChange={reloadEntries} menuOpen={logMenu} onMenuClose={() => setLogMenu(false)} onRecord={() => { setTab('home'); setPreflight(true); }} />
         )}
         {tab === 'stats' && <Stats entries={entries} settings={settings} />}
         {tab === 'settings' && <SettingsView settings={settings} onChange={updateSettings} onDataChanged={reloadEntries} recorder={recorder} onOpenNav={() => setNavOpen(true)} />}
@@ -175,6 +175,7 @@ export default function App() {
         <EntryForm
           initial={editEntry}
           settings={settings}
+          onSettings={updateSettings}
           onClose={(changed) => {
             setEditEntry(null);
             if (changed) reloadEntries();

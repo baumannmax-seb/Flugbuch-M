@@ -32,6 +32,7 @@ export function AircraftHero({ settings }: { settings: AppSettings }) {
 export default function Logbook({
   entries,
   settings,
+  onSettings,
   onChange,
   menuOpen,
   onMenuClose,
@@ -39,6 +40,7 @@ export default function Logbook({
 }: {
   entries: LogEntry[];
   settings: AppSettings;
+  onSettings: (s: AppSettings) => void;
   onChange: () => void;
   menuOpen: boolean;
   onMenuClose: () => void;
@@ -143,6 +145,7 @@ export default function Logbook({
       {trackImport && (
         <TrackImportSheet
           settings={settings}
+          onSettings={onSettings}
           onClose={(imported) => {
             setTrackImport(false);
             if (imported) onChange();
@@ -165,6 +168,7 @@ export default function Logbook({
           initial={edit.entry}
           isNew={edit.isNew}
           settings={settings}
+          onSettings={onSettings}
           onClose={(changed) => {
             setEdit(null);
             if (changed) onChange();

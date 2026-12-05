@@ -4,10 +4,10 @@ import type { AppSettings } from '../lib/settings';
 import { analyzeTrack, parseTrackFile, type ParsedTrack } from '../lib/trackImport';
 import { fmtDate, fmtDuration, fmtTime } from '../lib/geo';
 import TrackMap from './TrackMap';
-import InstructorPicker from './InstructorPicker';
+import InstructorPicker, { addInstructor } from './InstructorPicker';
 
 /** GPS-Track (GPX, KML, IGC, Flightradar24) importieren → Flugbucheintrag mit Strecke */
-export default function TrackImportSheet({ settings, onClose }: { settings: AppSettings; onClose: (imported: boolean) => void }) {
+export default function TrackImportSheet({ settings, onSettings, onClose }: { settings: AppSettings; onSettings: (s: AppSettings) => void; onClose: (imported: boolean) => void }) {
   const [parsed, setParsed] = useState<ParsedTrack | null>(null);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -106,11 +106,11 @@ export default function TrackImportSheet({ settings, onClose }: { settings: AppS
                 </select>
               </label>
             </div>
-            {role === 'DUAL' && <InstructorPicker value={instructor} instructors={settings.instructors} onChange={setInstructor} />}
+            {role === 'DUAL' && <InstructorPicker value={instructor} instructors={settings.instructors} onChange={setInstructor} onAdd={(i) => onSettings(addInstructor(settings, i))} />}
             <p className="small muted">Plätze, Zeiten und Landungen lassen sich nach dem Import im Eintrag noch korrigieren.</p>
             <div className="row">
               <button onClick={() => setParsed(null)}>Andere Datei</button>
-              <button className="primary" disabled={busy || result.snap.takeoffs === 0} onClick={save}>{n > 1 ? `${n} Flüge übernehmen` : 'Ins Flugbuch übernehmen'}</button>
+              <button className="primary" disabled={busy || result.snap.takeoffs === 0 || (role === 'DUAL' && !instructor)} onClick={save}>{n > 1 ? `${n} Flüge übernehmen` : 'Ins Flugbuch übernehmen'}</button>
             </div>
           </>
         )}

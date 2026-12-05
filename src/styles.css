@@ -537,9 +537,16 @@ details.advanced > summary { cursor: pointer; list-style: revert; }
 }
 .track-full-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-bottom: 1.5px solid var(--rule-soft); }
 .track-full-head b { font-size: 20px; }
-.track-full-map { flex: 1; min-height: 200px; }
-.track-profile { padding: 6px 12px 8px; border-top: 1.5px solid var(--rule-soft); }
-.tp-readout { font-size: 14px; min-height: 38px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.track-full-map-wrap { position: relative; flex: 1; min-height: 200px; display: flex; }
+.track-full-map { flex: 1; }
+.map-legend {
+  position: absolute; left: 8px; bottom: 8px; z-index: 500; padding: 4px 8px; border-radius: 6px;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--rule-soft);
+}
+.fi-add { border: 1.5px solid var(--rule-soft); border-radius: 6px; padding: 8px 10px; margin: 6px 0; }
+.fi-add-title { font-weight: 600; margin-bottom: 4px; }
+.track-profile { padding: 6px 12px 4px; border-top: 1.5px solid var(--rule-soft); }
+.tp-readout { font-size: 14px; min-height: 20px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .tp-plot { touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
 .tp-plot svg { display: block; }
 .tp-title { font-size: 12px; font-weight: 600; fill: var(--ink-2); }
@@ -552,5 +559,5 @@ details.advanced > summary { cursor: pointer; list-style: revert; }
 .tp-event-dot { stroke: var(--paper); stroke-width: 2; }
 .tp-cursor { stroke: var(--ink); stroke-width: 1.5; }
 .tp-cursor-dot { fill: #1565c0; stroke: var(--paper); stroke-width: 2; }
-.tp-legend { display: flex; gap: 14px; flex-wrap: wrap; }
+.tp-legend { display: flex; gap: 12px; flex-wrap: wrap; }
 .tp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
