@@ -64,19 +64,26 @@ export default function Home({
   // Während der Aufzeichnung zeigt die Übersicht den laufenden Flug
   if (rec.active) return <RecordingPanel recorder={recorder} rec={rec} settings={settings} onOpenNav={onOpenNav} />;
 
-  const savedEntry = rec.savedEntryId && !savedDismissed ? entries.find((e) => e.id === rec.savedEntryId) : undefined;
+  const savedIds = rec.savedEntryIds.length ? rec.savedEntryIds : rec.savedEntryId ? [rec.savedEntryId] : [];
+  const savedEntries = savedDismissed ? [] : savedIds.map((id) => entries.find((e) => e.id === id)).filter((e): e is LogEntry => !!e);
+  const savedEntry = savedEntries[0];
 
   return (
     <div className="fly-page home">
       {savedEntry && (
         <div className="saved-card" role="status">
           <button className="ghost close-x" aria-label="Hinweis schließen" onClick={() => setSavedDismissed(true)}>✕</button>
-          <b className="serif" style={{ fontSize: 19 }}>✓ Flug gespeichert</b>
-          <div style={{ margin: '4px 0 8px' }}>
-            {savedEntry.from || '?'} → {savedEntry.to || '?'} · {savedEntry.landings} Landung{savedEntry.landings === 1 ? '' : 'en'}
-            {savedEntry.touchAndGos ? `, davon ${savedEntry.touchAndGos} Touch-and-Go` : ''} · {fmtDuration(entryMinutes(savedEntry, basis) * 60000)} h
-          </div>
-          <button className="link" onClick={() => onOpenEntry(savedEntry)}>Ansehen und ergänzen</button>
+          <b className="serif" style={{ fontSize: 19 }}>✓ {savedEntries.length > 1 ? `${savedEntries.length} Flüge gespeichert` : 'Flug gespeichert'}</b>
+          {savedEntries.length > 1 && <div className="small muted" style={{ marginTop: 2 }}>Nach Full-Stop neu gestartet – je Flug ein Eintrag.</div>}
+          {savedEntries.map((e) => (
+            <div key={e.id}>
+              <div style={{ margin: '4px 0 4px' }}>
+                {e.from || '?'} → {e.to || '?'} · {e.landings} Landung{e.landings === 1 ? '' : 'en'}
+                {e.touchAndGos ? `, davon ${e.touchAndGos} Touch-and-Go` : ''} · {fmtDuration(entryMinutes(e, basis) * 60000)} h
+              </div>
+              <button className="link" style={{ marginBottom: 4 }} onClick={() => onOpenEntry(e)}>Ansehen und ergänzen</button>
+            </div>
+          ))}
         </div>
       )}
       {rec.error && <div className="err" role="alert">{rec.error}</div>}

@@ -10,6 +10,8 @@ import type { AppSettings } from './settings';
 import { buildScenario } from './simulator';
 import { watchLocation } from './native';
 import { fmtTime } from './time';
+import { distance, KT_PER_MS } from './geo';
+import type { Track } from './db';
 
 export interface RecorderState {
   active: boolean;
@@ -20,6 +22,8 @@ export interface RecorderState {
   snap: DetectorSnapshot | null;
   error: string | null;
   savedEntryId: string | null;
+  /** alle beim letzten Speichern angelegten Einträge (mehrere, wenn nach einem Full-Stop neu gestartet wurde) */
+  savedEntryIds: string[];
   /** Hinweis an den Piloten, z.B. „Etappe gespeichert – Aufzeichnung läuft weiter“ */
   info: string | null;
 }
@@ -59,7 +63,7 @@ export class Recorder {
   private retrying = false;
   aircraftReg = '';
   crew: Crew = { role: 'PIC', instructor: '', student: '' };
-  state: RecorderState = { active: false, source: null, startedAt: null, last: null, points: [], snap: null, error: null, savedEntryId: null, info: null };
+  state: RecorderState = { active: false, source: null, startedAt: null, last: null, points: [], snap: null, error: null, savedEntryId: null, savedEntryIds: [], info: null };
 
   constructor(private getSettings: () => AppSettings, private onEntrySaved: (e: LogEntry) => void) {}
 
@@ -85,7 +89,7 @@ export class Recorder {
    */
   async saveUnsaved(): Promise<number> {
     let saved = 0;
-    this.lastSavedId = null;
+    this.lastSavedIds = [];
     for (const key of (await db.kvKeys()).filter((k) => k.startsWith('unsaved:'))) {
       const s = await db.get<PersistedSession>(key);
       try {
@@ -95,15 +99,16 @@ export class Recorder {
           d.finish();
           const snap = d.snapshot();
           if (snap.takeoffs > 0) {
-            const entry = buildEntry(snap, s.points, s.id, s.aircraftReg, this.getSettings(), s.crew);
-            await db.putTrack({ id: s.id, points: s.points, events: snap.events });
-            await db.putEntry(entry);
-            saved++;
-            this.lastSavedId = entry.id;
-            try {
-              this.onEntrySaved(entry);
-            } catch {
-              /* nur Anzeige */
+            for (const { entry, track } of buildFlights(snap, s.points, s.id, s.aircraftReg, this.getSettings(), s.crew)) {
+              await db.putTrack(track);
+              await db.putEntry(entry);
+              saved++;
+              this.lastSavedIds.push(entry.id);
+              try {
+                this.onEntrySaved(entry);
+              } catch {
+                /* nur Anzeige */
+              }
             }
           }
         }
@@ -115,7 +120,7 @@ export class Recorder {
     return saved;
   }
 
-  private lastSavedId: string | null = null;
+  private lastSavedIds: string[] = [];
 
   /**
    * App ist wieder im Vordergrund (oder ein neuer Versuch ist fällig): Flüge, deren Speichern
@@ -133,7 +138,7 @@ export class Recorder {
       if (n > 0) {
         this.emit({
           error: null,
-          savedEntryId: this.state.active ? this.state.savedEntryId : this.lastSavedId,
+          ...(this.state.active ? {} : { savedEntryId: this.lastSavedIds[0] ?? null, savedEntryIds: this.lastSavedIds }),
           info: n === 1 ? 'Flug wurde ins Flugbuch gespeichert.' : `${n} Flüge wurden ins Flugbuch gespeichert.`,
         });
       }
@@ -169,7 +174,7 @@ export class Recorder {
     if (s.crew) this.crew = s.crew;
     this.detector = this.newDetector();
     for (const p of s.points) this.detector.push(p);
-    this.emit({ active: true, source: 'gps', startedAt: s.startedAt, points: s.points, last: s.points[s.points.length - 1] ?? null, snap: this.detector.snapshot(), savedEntryId: null });
+    this.emit({ active: true, source: 'gps', startedAt: s.startedAt, points: s.points, last: s.points[s.points.length - 1] ?? null, snap: this.detector.snapshot(), savedEntryId: null, savedEntryIds: [] });
     // Flug war schon zu Ende (Speichern fehlgeschlagen oder App während des Speicherns beendet) → nur speichern
     if (s.finished || this.detector.finished) {
       await this.stop();
@@ -188,7 +193,7 @@ export class Recorder {
     clearActive(this.sessionId).catch(() => {});
     this.detector = this.newDetector();
     this.aircraftReg = this.aircraftReg || this.getSettings().defaultAircraft;
-    this.emit({ active: true, source, startedAt: Date.now(), points: [], last: null, snap: this.detector.snapshot(), error: null, savedEntryId: null, info: null });
+    this.emit({ active: true, source, startedAt: Date.now(), points: [], last: null, snap: this.detector.snapshot(), error: null, savedEntryId: null, savedEntryIds: [], info: null });
     if (source === 'gps') this.startGps();
     else this.startSim(simOpts!);
   }
@@ -283,25 +288,31 @@ export class Recorder {
     d.finish();
     const snap = d.snapshot();
     let savedEntryId: string | null = null;
+    const savedEntryIds: string[] = [];
     let error: string | null = null;
     let info: string | null = null;
     let kept = false;
     try {
       if (snap.takeoffs > 0) {
-        const entry = buildEntry(snap, this.state.points, this.sessionId, this.aircraftReg, this.getSettings(), this.crew);
-        if (this.state.source === 'sim') entry.remarks = `SIMULATION${entry.remarks ? ' – ' + entry.remarks : ''}`;
-        const track = { id: this.sessionId, points: this.state.points, events: snap.events };
+        // nach einem Full-Stop mit erneutem Start: je Flug ein eigener Eintrag
+        const flights = buildFlights(snap, this.state.points, this.sessionId, this.aircraftReg, this.getSettings(), this.crew);
+        for (const { entry } of flights) if (this.state.source === 'sim') entry.remarks = `SIMULATION${entry.remarks ? ' – ' + entry.remarks : ''}`;
         // iOS trennt die Datenbank-Verbindung, wenn die App im Hintergrund läuft (Flugende bei gesperrtem
         // Bildschirm) – mit frischer Verbindung und kurzer Pause noch zweimal versuchen
         await withRetry(async () => {
-          await db.putTrack(track);
-          await db.putEntry(entry);
+          for (const { entry, track } of flights) {
+            await db.putTrack(track);
+            await db.putEntry(entry);
+          }
         });
-        savedEntryId = entry.id;
-        try {
-          this.onEntrySaved(entry);
-        } catch {
-          /* Anzeige-Aktualisierung darf das Speichern nicht scheitern lassen */
+        savedEntryId = flights[0].entry.id;
+        savedEntryIds.push(...flights.map((f) => f.entry.id));
+        for (const { entry } of flights) {
+          try {
+            this.onEntrySaved(entry);
+          } catch {
+            /* Anzeige-Aktualisierung darf das Speichern nicht scheitern lassen */
+          }
         }
       }
       await clearActive().catch(() => {});
@@ -331,12 +342,12 @@ export class Recorder {
       this.stopping = false;
     }
     this.saveFailed = false;
-    this.emit({ active: false, snap, savedEntryId, error, info });
+    this.emit({ active: false, snap, savedEntryId, savedEntryIds, error, info });
     // Mehr-Etappen-Flug: nach automatisch erkanntem Flugende gleich die nächste Etappe aufzeichnen
     // (auch wenn das Speichern auf später verschoben ist – die Etappe liegt sicher unter `unsaved:`)
     if (opts.auto && (savedEntryId || kept) && !error && this.state.source === 'gps' && this.getSettings().multiLeg) {
       this.start('gps');
-      this.emit({ savedEntryId, info: savedEntryId ? 'Etappe gespeichert – die Aufzeichnung läuft weiter für die nächste Etappe.' : info });
+      this.emit({ savedEntryId, savedEntryIds, info: savedEntryId ? 'Etappe gespeichert – die Aufzeichnung läuft weiter für die nächste Etappe.' : info });
     }
   }
 }
@@ -378,6 +389,89 @@ export interface Crew {
   role: LogEntry['role'];
   instructor: string;
   student: string;
+}
+
+/** Ein Flug (Start bis Full-Stop-Landung) als Ausschnitt der Aufzeichnung */
+export interface FlightLeg {
+  snap: DetectorSnapshot;
+  points: GpsPoint[];
+}
+
+/** Bodengeschwindigkeit je Punkt (kt): Gerätewert, sonst aus dem Abstand zum Vorgänger */
+function pointSpeedsKt(points: GpsPoint[]): number[] {
+  return points.map((p, i) => {
+    if (p.speed != null && !isNaN(p.speed) && p.speed >= 0) return p.speed * KT_PER_MS;
+    const q = points[i - 1];
+    const dt = q ? (p.t - q.t) / 1000 : 0;
+    return dt > 0 ? (distance(q.lat, q.lon, p.lat, p.lon) / dt) * KT_PER_MS : 0;
+  });
+}
+
+/**
+ * Aufzeichnung an jeder Full-Stop-Landung teilen, auf die ein neuer Start folgt – jeder Flug wird ein
+ * eigener Eintrag (wie im Papierflugbuch). Touch-and-Gos teilen nicht.
+ * On-Block des einen / Off-Block des nächsten Fluges: längster Stillstand zwischen Landung und neuem Start
+ * (z. B. Halt am Rollhalt oder Abstellen); ohne Stillstand der Moment, an dem die Maschine nach der Landung
+ * auf Rollgeschwindigkeit ist.
+ */
+export function splitFlights(snap: DetectorSnapshot, points: GpsPoint[], movingKt = 3, fullStopKt = 8): FlightLeg[] {
+  const ev = snap.events;
+  const cuts: { onBlock: number; offBlock: number }[] = [];
+  const kt = pointSpeedsKt(points);
+  for (let i = 0; i < ev.length - 1; i++) {
+    const l = ev[i];
+    const next = ev[i + 1];
+    if (l.type !== 'landing' || l.kind !== 'full_stop' || next.type !== 'takeoff') continue;
+    let best: { a: number; b: number } | null = null;
+    let runStart: number | null = null;
+    let slow: number | null = null;
+    for (let k = 0; k < points.length; k++) {
+      const p = points[k];
+      if (p.t <= l.t) continue;
+      if (p.t >= next.t) break;
+      if (slow == null && kt[k] < fullStopKt) slow = p.t;
+      if (kt[k] < movingKt) {
+        if (runStart == null) runStart = p.t;
+        if (!best || p.t - runStart > best.b - best.a) best = { a: runStart, b: p.t };
+      } else runStart = null;
+    }
+    if (best && best.b - best.a >= 5000) cuts.push({ onBlock: best.a, offBlock: best.b });
+    else {
+      const t = slow ?? l.t;
+      cuts.push({ onBlock: t, offBlock: t });
+    }
+  }
+  if (!cuts.length) return [{ snap, points }];
+  const legs: FlightLeg[] = [];
+  let from = -Infinity;
+  for (let j = 0; j <= cuts.length; j++) {
+    const to = j < cuts.length ? cuts[j].offBlock : Infinity;
+    const events = ev.filter((e) => e.t >= from && e.t < to);
+    const landings = events.filter((e) => e.type === 'landing');
+    legs.push({
+      snap: {
+        ...snap,
+        events,
+        firstMoveT: j === 0 ? snap.firstMoveT : cuts[j - 1].offBlock,
+        lastMoveT: j < cuts.length ? cuts[j].onBlock : snap.lastMoveT,
+        landings: landings.length,
+        touchAndGos: landings.filter((e) => e.kind === 'touch_and_go').length,
+        fullStops: landings.filter((e) => e.kind === 'full_stop').length,
+        takeoffs: events.filter((e) => e.type === 'takeoff').length,
+      },
+      points: points.filter((p) => p.t >= from && p.t < to),
+    });
+    from = to;
+  }
+  return legs;
+}
+
+/** Einträge samt Strecke für eine Aufzeichnung – nach jedem Full-Stop mit neuem Start ein eigener Flug */
+export function buildFlights(snap: DetectorSnapshot, points: GpsPoint[], trackId: string, reg: string, settings: AppSettings, crew?: Crew): { entry: LogEntry; track: Track }[] {
+  return splitFlights(snap, points, settings.detector.movingKt, settings.detector.fullStopKt).map((leg, i) => {
+    const id = i === 0 ? trackId : `${trackId}-${i + 1}`;
+    return { entry: buildEntry(leg.snap, leg.points, id, reg, settings, crew), track: { id, points: leg.points, events: leg.snap.events } };
+  });
 }
 
 export function buildEntry(snap: DetectorSnapshot, points: GpsPoint[], trackId: string, reg: string, settings: AppSettings, crew?: Crew): LogEntry {
