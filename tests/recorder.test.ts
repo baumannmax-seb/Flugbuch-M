@@ -1,10 +1,13 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import { db, type LogEntry } from '../src/lib/db';
-import { Recorder } from '../src/lib/recorder';
+import { Recorder, saveRetryWaits, touchAndGoRemark } from '../src/lib/recorder';
 import { buildScenario } from '../src/lib/simulator';
 import { DEFAULT_APP_SETTINGS } from '../src/lib/settings';
 import type { GpsPoint } from '../src/lib/flightDetector';
+
+// Wartezeiten zwischen Speicherversuchen im Test verkürzen
+saveRetryWaits.splice(0, saveRetryWaits.length, 1, 1);
 
 vi.mock('../src/lib/native', () => ({ watchLocation: async () => () => {}, isNative: () => false }));
 
@@ -125,5 +128,48 @@ describe('Recorder – Flugende', () => {
     // Szenario endet, bevor die verlängerte Wartezeit abläuft → Aufzeichnung läuft noch
     expect(r.state.active).toBe(true);
     expect(saved).toHaveLength(0);
+  });
+});
+
+describe('Recorder – Speichern nach Hintergrund (iOS trennt die Datenbank)', () => {
+  it('speichert mit neuer Verbindung, wenn der erste Versuch scheitert', async () => {
+    const saved: LogEntry[] = [];
+    const r = new Recorder(() => DEFAULT_APP_SETTINGS, (e) => saved.push(e));
+    fly(r);
+    const spy = vi.spyOn(db, 'putTrack').mockRejectedValueOnce(Object.assign(new Error('Connection to Indexed Database server lost. Refresh the page to try again'), { name: 'UnknownError' }));
+    await r.stop();
+    spy.mockRestore();
+    expect(r.state.error).toBeNull();
+    expect(r.state.savedEntryId).not.toBeNull();
+    expect(saved).toHaveLength(1);
+  });
+
+  it('wiederholt das Speichern beim Wechsel in den Vordergrund – ohne App-Neustart', async () => {
+    const saved: LogEntry[] = [];
+    const r = new Recorder(() => DEFAULT_APP_SETTINGS, (e) => saved.push(e));
+    fly(r);
+    const spy = vi.spyOn(db, 'putEntry').mockRejectedValue(Object.assign(new Error('lost'), { name: 'UnknownError' }));
+    await r.stop();
+    expect(r.state.active).toBe(false);
+    expect(saved).toHaveLength(0);
+    spy.mockRestore();
+    await r.retryPendingSaves();
+    expect(saved).toHaveLength(1);
+    expect(r.state.error).toBeNull();
+    expect(r.state.savedEntryId).toBe(saved[0].id);
+    expect((await db.kvKeys()).some((k) => k.startsWith('unsaved:'))).toBe(false);
+  });
+});
+
+describe('Bemerkung mit Touch-and-Go-Zeiten', () => {
+  it('listet die Aufsetzzeiten der Touch-and-Gos', () => {
+    const t = (hm: string) => Date.parse(`2026-12-05T${hm}:30Z`);
+    const l = [
+      { t: t('14:14'), kind: 'touch_and_go' },
+      { t: t('14:19'), kind: 'touch_and_go' },
+      { t: t('14:59'), kind: 'full_stop' },
+    ];
+    expect(touchAndGoRemark(l)).toBe('2× Touch-and-Go (UTC): 14:14, 14:19');
+    expect(touchAndGoRemark([{ t: t('14:59'), kind: 'full_stop' }])).toBe('');
   });
 });

@@ -80,6 +80,7 @@ export default function Home({
         </div>
       )}
       {rec.error && <div className="err" role="alert">{rec.error}</div>}
+      {rec.info && !savedEntry && !rec.error && <div className="info-note" role="status">{rec.info}</div>}
       {rec.snap && !rec.savedEntryId && !rec.error && rec.snap.takeoffs === 0 && !savedDismissed && (
         <div className="err">Letzte Aufzeichnung enthielt keinen Start – kein Eintrag angelegt.</div>
       )}

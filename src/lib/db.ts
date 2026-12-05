@@ -44,9 +44,20 @@ const VERSION = 2;
 
 let dbp: Promise<IDBDatabase> | null = null;
 
+/**
+ * Verbindung verwerfen, damit der nächste Zugriff neu öffnet. Nötig auf iOS (WKWebView): Läuft die App im
+ * Hintergrund (Aufzeichnung bei gesperrtem Bildschirm), trennt WebKit die IndexedDB-Verbindung
+ * („Connection to Indexed Database server lost“) – jeder weitere Zugriff über die alte Verbindung scheitert.
+ */
+export function resetDb() {
+  const old = dbp;
+  dbp = null;
+  old?.then((d) => d.close()).catch(() => {});
+}
+
 export function openDb(): Promise<IDBDatabase> {
   if (!dbp) {
-    dbp = new Promise((resolve, reject) => {
+    const p: Promise<IDBDatabase> = new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
@@ -57,14 +68,30 @@ export function openDb(): Promise<IDBDatabase> {
         if (!db.objectStoreNames.contains('mbtiles')) db.createObjectStore('mbtiles', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('tiles')) db.createObjectStore('tiles');
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        // vom Browser geschlossen (iOS Hintergrund, Speicherdruck) → beim nächsten Zugriff neu öffnen
+        db.onclose = () => {
+          if (dbp === p) dbp = null;
+        };
+        db.onversionchange = () => {
+          db.close();
+          if (dbp === p) dbp = null;
+        };
+        resolve(db);
+      };
       req.onerror = () => reject(req.error);
     });
+    // fehlgeschlagenes Öffnen nicht dauerhaft merken – sonst scheitert bis zum Neustart jeder Zugriff
+    p.catch(() => {
+      if (dbp === p) dbp = null;
+    });
+    dbp = p;
   }
   return dbp;
 }
 
-function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+function txOnce<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return openDb().then(
     (db) =>
       new Promise<T>((resolve, reject) => {
@@ -81,6 +108,18 @@ function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) 
         }
       })
   );
+}
+
+/** Fehler, bei denen ein neuer Versuch nichts ändert (Speicher voll, Daten nicht speicherbar) */
+const permanent = (e: unknown) => ['QuotaExceededError', 'DataCloneError', 'ConstraintError', 'DataError'].includes((e as Error | undefined)?.name ?? '');
+
+/** Zugriff; scheitert er an einer getrennten Verbindung, einmal mit neu geöffneter Verbindung wiederholen */
+function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return txOnce(store, mode, fn).catch((e) => {
+    if (permanent(e)) throw e;
+    resetDb();
+    return txOnce(store, mode, fn);
+  });
 }
 
 export const db = {

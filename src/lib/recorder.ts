@@ -4,11 +4,12 @@
  * automatisch einen Flugbucheintrag an.
  */
 import { FlightDetector, type DetectorSnapshot, type GpsPoint } from './flightDetector';
-import { db, uid, type LogEntry } from './db';
+import { db, resetDb, uid, type LogEntry } from './db';
 import { nearestAirfield } from './airfields';
 import type { AppSettings } from './settings';
 import { buildScenario } from './simulator';
 import { watchLocation } from './native';
+import { fmtTime } from './time';
 
 export interface RecorderState {
   active: boolean;
@@ -53,6 +54,9 @@ export class Recorder {
   private chunkCount = 0;
   private persisting = false;
   private stopping = false;
+  /** Speichern beim Beenden ist gescheitert, Aufzeichnung ist noch aktiv → bei Rückkehr in den Vordergrund erneut versuchen */
+  private saveFailed = false;
+  private retrying = false;
   aircraftReg = '';
   crew: Crew = { role: 'PIC', instructor: '', student: '' };
   state: RecorderState = { active: false, source: null, startedAt: null, last: null, points: [], snap: null, error: null, savedEntryId: null, info: null };
@@ -81,6 +85,7 @@ export class Recorder {
    */
   async saveUnsaved(): Promise<number> {
     let saved = 0;
+    this.lastSavedId = null;
     for (const key of (await db.kvKeys()).filter((k) => k.startsWith('unsaved:'))) {
       const s = await db.get<PersistedSession>(key);
       try {
@@ -94,6 +99,7 @@ export class Recorder {
             await db.putTrack({ id: s.id, points: s.points, events: snap.events });
             await db.putEntry(entry);
             saved++;
+            this.lastSavedId = entry.id;
             try {
               this.onEntrySaved(entry);
             } catch {
@@ -107,6 +113,35 @@ export class Recorder {
       }
     }
     return saved;
+  }
+
+  private lastSavedId: string | null = null;
+
+  /**
+   * App ist wieder im Vordergrund (oder ein neuer Versuch ist fällig): Flüge, deren Speichern
+   * gescheitert ist, jetzt speichern – ohne Neustart der App.
+   */
+  async retryPendingSaves() {
+    if (this.retrying || this.stopping) return;
+    this.retrying = true;
+    try {
+      if (this.saveFailed && this.state.active) {
+        await this.stop();
+        return;
+      }
+      const n = await this.saveUnsaved();
+      if (n > 0) {
+        this.emit({
+          error: null,
+          savedEntryId: this.state.active ? this.state.savedEntryId : this.lastSavedId,
+          info: n === 1 ? 'Flug wurde ins Flugbuch gespeichert.' : `${n} Flüge wurden ins Flugbuch gespeichert.`,
+        });
+      }
+    } catch {
+      /* nächster Versuch beim nächsten Wechsel in den Vordergrund */
+    } finally {
+      this.retrying = false;
+    }
   }
 
   /** Nach Reload: laufende Aufzeichnung wiederherstellen */
@@ -249,12 +284,19 @@ export class Recorder {
     const snap = d.snapshot();
     let savedEntryId: string | null = null;
     let error: string | null = null;
+    let info: string | null = null;
+    let kept = false;
     try {
       if (snap.takeoffs > 0) {
         const entry = buildEntry(snap, this.state.points, this.sessionId, this.aircraftReg, this.getSettings(), this.crew);
         if (this.state.source === 'sim') entry.remarks = `SIMULATION${entry.remarks ? ' – ' + entry.remarks : ''}`;
-        await db.putTrack({ id: this.sessionId, points: this.state.points, events: snap.events });
-        await db.putEntry(entry);
+        const track = { id: this.sessionId, points: this.state.points, events: snap.events };
+        // iOS trennt die Datenbank-Verbindung, wenn die App im Hintergrund läuft (Flugende bei gesperrtem
+        // Bildschirm) – mit frischer Verbindung und kurzer Pause noch zweimal versuchen
+        await withRetry(async () => {
+          await db.putTrack(track);
+          await db.putEntry(entry);
+        });
         savedEntryId = entry.id;
         try {
           this.onEntrySaved(entry);
@@ -268,26 +310,52 @@ export class Recorder {
       if (this.state.source === 'gps') {
         // Aufzeichnung unter eigenem Schlüssel ablegen – ein neuer Flug kann sie so nicht überschreiben.
         // Sie wird beim nächsten App-Start erneut gespeichert.
-        const kept = await db.set(`unsaved:${this.sessionId}`, this.session(true)).then(
+        kept = await withRetry(() => db.set(`unsaved:${this.sessionId}`, this.session(true))).then(
           () => clearActive().then(() => true, () => true),
           () => false
         );
         if (!kept) {
-          // nichts sicher abgelegt: Aufzeichnung aktiv lassen (Track bleibt im Speicher), erneuter Versuch möglich
+          // nichts sicher abgelegt: Aufzeichnung aktiv lassen (Track bleibt im Speicher), erneuter Versuch möglich –
+          // automatisch, sobald die App wieder im Vordergrund ist
           this.stopping = false;
+          this.saveFailed = true;
           this.emit({ error: `Flug konnte nicht gespeichert werden (${why}). App NICHT schließen – Speicher freigeben und erneut „Aufzeichnung beenden“ tippen.` });
           return;
         }
-        error = `Flug konnte nicht ins Flugbuch gespeichert werden (${why}). Die Aufzeichnung ist gesichert und wird beim nächsten App-Start erneut gespeichert.`;
+        // Liegt die App im Hintergrund, wird beim Öffnen sofort erneut gespeichert (retryPendingSaves) –
+        // erst wenn das auch scheitert, braucht es den Hinweis
+        if (isHidden()) info = 'Flug wird gespeichert, sobald die App wieder geöffnet ist.';
+        else error = `Flug konnte nicht ins Flugbuch gespeichert werden (${why}). Die Aufzeichnung ist gesichert; das Speichern wird beim Öffnen der App automatisch wiederholt.`;
       } else error = `Simulation konnte nicht gespeichert werden (${why}).`;
     } finally {
       this.stopping = false;
     }
-    this.emit({ active: false, snap, savedEntryId, error });
+    this.saveFailed = false;
+    this.emit({ active: false, snap, savedEntryId, error, info });
     // Mehr-Etappen-Flug: nach automatisch erkanntem Flugende gleich die nächste Etappe aufzeichnen
-    if (opts.auto && savedEntryId && !error && this.state.source === 'gps' && this.getSettings().multiLeg) {
+    // (auch wenn das Speichern auf später verschoben ist – die Etappe liegt sicher unter `unsaved:`)
+    if (opts.auto && (savedEntryId || kept) && !error && this.state.source === 'gps' && this.getSettings().multiLeg) {
       this.start('gps');
-      this.emit({ savedEntryId, info: 'Etappe gespeichert – die Aufzeichnung läuft weiter für die nächste Etappe.' });
+      this.emit({ savedEntryId, info: savedEntryId ? 'Etappe gespeichert – die Aufzeichnung läuft weiter für die nächste Etappe.' : info });
+    }
+  }
+}
+
+/** Pausen zwischen den Speicherversuchen (ms) – in Tests verkürzbar */
+export const saveRetryWaits = [400, 1500];
+
+const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Speichern bis zu dreimal versuchen, dazwischen Datenbank-Verbindung neu öffnen (nicht bei vollem Speicher) */
+async function withRetry<T>(fn: () => Promise<T>, waits = saveRetryWaits): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i >= waits.length || (e as Error | undefined)?.name === 'QuotaExceededError') throw e;
+      resetDb();
+      await sleep(waits[i]);
     }
   }
 }
@@ -347,9 +415,16 @@ export function buildEntry(snap: DetectorSnapshot, points: GpsPoint[], trackId: 
     role: crew?.role ?? 'PIC',
     instructor: crew?.role === 'DUAL' ? crew.instructor : undefined,
     student: crew?.role === 'FI' ? crew.student : undefined,
-    remarks: snap.touchAndGos ? `${snap.touchAndGos}× Touch-and-Go (automatisch erkannt)` : '',
+    remarks: touchAndGoRemark(landings, settings.logbook?.utc ?? true),
     trackId,
     createdAt: Date.now(),
     source: 'gps',
   };
+}
+
+/** Bemerkung mit den Aufsetzzeiten der Touch-and-Gos, z. B. „3× Touch-and-Go (UTC): 14:19, 14:27, 14:33“ */
+export function touchAndGoRemark(landings: { t: number; kind?: string }[], utc = true): string {
+  const tg = landings.filter((e) => e.kind === 'touch_and_go');
+  if (!tg.length) return '';
+  return `${tg.length}× Touch-and-Go (${utc ? 'UTC' : 'Ortszeit'}): ${tg.map((e) => fmtTime(e.t, utc)).join(', ')}`;
 }
