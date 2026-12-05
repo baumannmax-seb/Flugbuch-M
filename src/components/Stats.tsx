@@ -1,5 +1,6 @@
 import type { AppSettings } from '../lib/settings';
 import AircraftArt from './AircraftArt';
+import PlacesCard from './PlacesCard';
 import type { LogEntry } from '../lib/db';
 import { fmtDate, fmtDuration } from '../lib/geo';
 import { asPilot, classesInUse, entryMinutes, experience, flightTime, paxCurrency, totals } from '../lib/stats';
@@ -144,6 +145,8 @@ export default function Stats({ entries, settings }: { entries: LogEntry[]; sett
           </tbody>
         </table>
       </div>
+
+      <PlacesCard entries={entries} settings={settings} />
     </div>
   );
 }
