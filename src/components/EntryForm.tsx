@@ -7,7 +7,9 @@ import TrackMap from './TrackMap';
 import AircraftArt from './AircraftArt';
 import InstructorPicker, { addInstructor } from './InstructorPicker';
 import { checkEntry, setClock, shiftToDate } from '../lib/entryCheck';
-import { dateFromInput, parts, toDateInput, toTimeInput, tzLabel } from '../lib/time';
+import { dateFromInput, fmtDate, fmtTime, parts, toDateInput, toTimeInput, tzLabel } from '../lib/time';
+import { applyTrackValues, parseTrackFile, trackForEntry, type TrackForEntry } from '../lib/trackImport';
+import { fmtDuration as fmtDur } from '../lib/geo';
 
 export function emptyEntry(settings: AppSettings): LogEntry {
   const ac = settings.aircraft.find((a) => a.reg === settings.defaultAircraft);
@@ -40,8 +42,24 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
   const [knownNames, setKnownNames] = useState<string[]>([]);
   const [askDiscard, setAskDiscard] = useState(false);
   const [saveErr, setSaveErr] = useState<string | null>(null);
+  /** nachträglich gewählter GPS-Track (wird erst mit „Speichern“ angehängt) */
+  const [pending, setPending] = useState<(TrackForEntry & { file: string }) | null>(null);
+  const [trackErr, setTrackErr] = useState<string | null>(null);
   // Ungespeicherte Änderungen? (neuer Eintrag: jede Abweichung vom leeren Formular)
-  const dirty = JSON.stringify(e) !== JSON.stringify(initial);
+  const dirty = JSON.stringify(e) !== JSON.stringify(initial) || !!pending;
+
+  const onTrackFile = async (f: File) => {
+    setTrackErr(null);
+    try {
+      const r = trackForEntry(parseTrackFile(await f.text(), f.name), e, settings);
+      setPending({ ...r, file: f.name });
+      // Eintrag ohne Zeiten (z. B. nur Datum/Dauer): erkannte Werte gleich übernehmen
+      if (r.detected.takeoff != null && e.takeoff == null && e.landing == null) setE((p) => applyTrackValues(p, r.detected));
+    } catch (err) {
+      setPending(null);
+      setTrackErr((err as Error).message);
+    }
+  };
   const requestClose = () => {
     if (dirty) setAskDiscard(true);
     else onClose(false);
@@ -76,7 +94,8 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
 
   const save = async () => {
     try {
-      await db.putEntry({ ...e, aircraftReg: e.aircraftReg.toUpperCase(), from: e.from.toUpperCase(), to: e.to.toUpperCase() });
+      if (pending) await db.putTrack(pending.track);
+      await db.putEntry({ ...e, ...(pending ? { trackId: pending.track.id } : {}), aircraftReg: e.aircraftReg.toUpperCase(), from: e.from.toUpperCase(), to: e.to.toUpperCase() });
       onClose(true);
     } catch (err) {
       setSaveErr('Speichern fehlgeschlagen: ' + ((err as Error)?.name === 'QuotaExceededError' ? 'Gerätespeicher voll' : (err as Error)?.message ?? String(err)));
@@ -98,6 +117,45 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
         </div>
         {track ? (
           <TrackMap track={track} settings={settings} />
+        ) : pending ? (
+          <div className="track-attach">
+            <TrackMap track={pending.track} settings={settings} />
+            <p className="small muted" style={{ margin: '0 0 6px' }}>
+              {pending.file} · {pending.track.points.length} Punkte
+              {pending.flightsInFile > 1 && ` · ${pending.flightsInFile} Flüge in der Datei, der passende ist gewählt`}
+            </p>
+            {pending.mismatch && (
+              <div className="err" role="alert" style={{ marginBottom: 6 }}>
+                Track passt zeitlich nicht zum Eintrag (Track vom {fmtDate(pending.track.points[0].t)}, {fmtTime(pending.track.points[0].t)}–{fmtTime(pending.track.points[pending.track.points.length - 1].t)} {tzLabel()}). Richtige Datei?
+              </div>
+            )}
+            {pending.detected.takeoff != null ? (
+              <>
+                <table className="track-compare small">
+                  <thead>
+                    <tr><th /><th>Eintrag</th><th>aus Track</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Strecke</td><td>{e.from || '?'} → {e.to || '?'}</td><td>{pending.detected.from || '?'} → {pending.detected.to || '?'}</td></tr>
+                    <tr><td>Block</td><td>{fmtTime(e.offBlock)}–{fmtTime(e.onBlock)}</td><td>{fmtTime(pending.detected.offBlock)}–{fmtTime(pending.detected.onBlock)}</td></tr>
+                    <tr><td>Start–Landung</td><td>{fmtTime(e.takeoff)}–{fmtTime(e.landing)}</td><td>{fmtTime(pending.detected.takeoff)}–{fmtTime(pending.detected.landing)}</td></tr>
+                    <tr><td>Flugzeit</td><td>{fmtDur(e.flightMin * 60000)}</td><td>{fmtDur(pending.detected.flightMin * 60000)}</td></tr>
+                    <tr><td>Landungen</td><td>{e.landings}{e.touchAndGos ? ` (${e.touchAndGos} T&G)` : ''}</td><td>{pending.detected.landings}{pending.detected.touchAndGos ? ` (${pending.detected.touchAndGos} T&G)` : ''}</td></tr>
+                  </tbody>
+                </table>
+                <div className="row" style={{ marginTop: 6 }}>
+                  <button type="button" onClick={() => setPending(null)}>Andere Datei / verwerfen</button>
+                  <button type="button" onClick={() => setE((p) => applyTrackValues(p, pending.detected))}>Werte aus Track übernehmen</button>
+                </div>
+              </>
+            ) : (
+              <div className="row">
+                <p className="small muted" style={{ margin: 0 }}>Im Track wurde kein Start erkannt – nur die Strecke wird angehängt.</p>
+                <button type="button" onClick={() => setPending(null)}>Verwerfen</button>
+              </div>
+            )}
+            <p className="small muted" style={{ margin: '6px 0 0' }}>Die Strecke wird mit „Speichern“ an den Flug angehängt.</p>
+          </div>
         ) : (
           e.aircraftReg && (
             <div className="entry-art">
@@ -105,6 +163,22 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
             </div>
           )
         )}
+        {!track && !pending && (
+          <label className="button-like track-add">
+            <input
+              type="file"
+              accept=".kml,.gpx,.igc,.csv,.txt,application/gpx+xml,application/vnd.google-earth.kml+xml"
+              style={{ display: 'none' }}
+              onChange={(ev) => {
+                const f = ev.target.files?.[0];
+                ev.target.value = '';
+                if (f) onTrackFile(f);
+              }}
+            />
+            <span>🛰 GPS-Track hinzufügen (KML, GPX, IGC)</span>
+          </label>
+        )}
+        {trackErr && <div className="err" role="alert" style={{ marginBottom: 8 }}>{trackErr}</div>}
         <div className="grid2">
           <label>
             Datum

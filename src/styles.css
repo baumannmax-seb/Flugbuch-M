@@ -561,3 +561,33 @@ details.advanced > summary { cursor: pointer; list-style: revert; }
 .tp-cursor-dot { fill: #1565c0; stroke: var(--paper); stroke-width: 2; }
 .tp-legend { display: flex; gap: 12px; flex-wrap: wrap; }
 .tp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+
+/* GPS-Track nachträglich anhängen */
+.track-add { margin: 0 0 12px; }
+.track-attach { margin-bottom: 12px; }
+.track-compare { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.track-compare th, .track-compare td { text-align: left; padding: 3px 6px 3px 0; border-bottom: 1px solid var(--rule-soft); }
+.track-compare th { font-weight: 600; color: var(--muted); }
+
+/* ---------- Auswertung: Wo ich war ---------- */
+.places-card { grid-column: 1 / -1; }
+.places-map { height: 300px; }
+.place-facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; margin-bottom: 12px; }
+.place-facts > div { display: flex; flex-direction: column; border-left: 1.5px solid var(--rule-soft); padding-left: 10px; }
+.place-facts b { font-family: var(--serif); font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.place-facts span { font-size: 13px; color: var(--muted); }
+@media (min-width: 700px) { .place-facts { grid-template-columns: repeat(4, 1fr); } }
+.seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 999px; overflow: hidden; margin-bottom: 8px; }
+.seg button { border: 0; border-radius: 0; padding: 6px 14px; min-height: 36px; font-size: 14px; background: transparent; color: var(--ink); }
+.seg button.on { background: var(--ink); color: var(--paper); }
+.track-full-head .seg { margin: 0; }
+.places-sub { font-family: var(--sans); font-size: 14px; font-weight: 600; margin: 4px 0 6px; }
+.place-top { list-style: none; margin: 0 0 8px; padding: 0; }
+.place-top li { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 2.5em; align-items: center; gap: 8px; padding: 3px 0; font-size: 14px; }
+.pt-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-bar { height: 8px; background: var(--rule-soft); border-radius: 4px; overflow: hidden; }
+.pt-bar span { display: block; height: 100%; background: var(--ink); border-radius: 4px; }
+.pt-n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.places-full-list { height: 30vh; overflow-y: auto; padding: 8px 12px; border-top: 1.5px solid var(--rule-soft); }
+.leaflet-tooltip.place-label { background: rgba(255, 255, 255, 0.85); border: 0; box-shadow: none; padding: 0 4px; font-weight: 700; color: #163d31; font-size: 12px; }
+.leaflet-tooltip.place-label::before { display: none; }
