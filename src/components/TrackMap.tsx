@@ -6,7 +6,7 @@ import type { GpsPoint } from '../lib/flightDetector';
 import { applyLayers } from './tiles';
 import { listMbtiles } from '../lib/mbtiles';
 import type { AppSettings } from '../lib/settings';
-import TrackProfile, { eventColor } from './TrackProfile';
+import TrackProfile, { EventLegend, eventColor } from './TrackProfile';
 
 /** Leaflet-Karte mit Strecke, Start-/Landungs-Markern und optional der Position aus dem Diagramm */
 function TrackMapView({ track, settings, cursor, className, interactive }: { track: Track; settings: AppSettings; cursor?: GpsPoint | null; className: string; interactive: boolean }) {
@@ -67,6 +67,14 @@ function TrackMapView({ track, settings, cursor, className, interactive }: { tra
 export default function TrackMap({ track, settings }: { track: Track; settings: AppSettings }) {
   const [full, setFull] = useState(false);
   const [cursor, setCursor] = useState<GpsPoint | null>(null);
+  // Karte ~70 %, Diagramme ~30 % der Bildschirmhöhe (abzüglich Kopfzeile und Werte-Zeile)
+  const [vh, setVh] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const on = () => setVh(window.innerHeight);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  const chartH = Math.max(150, Math.round(vh * 0.3) - 34);
 
   useEffect(() => {
     if (!full) return;
@@ -91,8 +99,11 @@ export default function TrackMap({ track, settings }: { track: Track; settings: 
               <b className="serif">Flugweg</b>
               <button type="button" className="close-x" aria-label="Vollbild schließen" onClick={() => { setFull(false); setCursor(null); }}>✕</button>
             </div>
-            <TrackMapView track={track} settings={settings} cursor={cursor} className="track-full-map" interactive />
-            <TrackProfile track={track} units={settings.units} onCursor={setCursor} />
+            <div className="track-full-map-wrap">
+              <TrackMapView track={track} settings={settings} cursor={cursor} className="track-full-map" interactive />
+              <EventLegend className="map-legend" />
+            </div>
+            <TrackProfile track={track} units={settings.units} height={chartH} onCursor={setCursor} />
           </div>,
           document.body
         )}

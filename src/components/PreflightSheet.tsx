@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Recorder } from '../lib/recorder';
 import type { AppSettings } from '../lib/settings';
 import { GpsStatusText, useGpsStatus } from '../lib/useGpsStatus';
-import InstructorPicker from './InstructorPicker';
+import InstructorPicker, { addInstructor } from './InstructorPicker';
 import RecIcon from './RecIcon';
 import Hangar from './Hangar';
 import AddAircraftSheet from './AddAircraftSheet';
@@ -57,7 +57,7 @@ export default function PreflightSheet({
               <option value="FI">Ich als Fluglehrer</option>
             </select>
           </label>
-          {crew.role === 'DUAL' && <InstructorPicker value={crew.instructor} instructors={settings.instructors} onChange={(v) => setCrew({ ...crew, instructor: v })} />}
+          {crew.role === 'DUAL' && <InstructorPicker value={crew.instructor} instructors={settings.instructors} onChange={(v) => setCrew({ ...crew, instructor: v })} onAdd={(i) => onSettings(addInstructor(settings, i))} />}
           {crew.role === 'FI' && (
             <label>
               Flugschüler

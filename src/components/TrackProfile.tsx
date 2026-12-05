@@ -71,7 +71,7 @@ const TIME_STEPS = [1, 2, 5, 10, 15, 20, 30, 60, 120].map((m) => m * 60000);
  * (keine zwei Skalen in einem Diagramm). Antippen/Ziehen zeigt Zeitstempel und Werte und meldet den Punkt
  * an die Karte (`onCursor`).
  */
-export default function TrackProfile({ track, units, onCursor }: { track: Track; units: Units; onCursor?: (p: GpsPoint | null) => void }) {
+export default function TrackProfile({ track, units, height = 220, onCursor }: { track: Track; units: Units; /** Höhe der Diagrammfläche (px) */ height?: number; onCursor?: (p: GpsPoint | null) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(360);
   const [cur, setCur] = useState<Sample | null>(null);
@@ -97,8 +97,10 @@ export default function TrackProfile({ track, units, onCursor }: { track: Track;
 
   const alts = all.map((s) => s.altFt).filter((a): a is number => a != null);
   const hasAlt = alts.length > 1;
-  const panelH = 92;
-  const gap = 26;
+  // Aufteilung: Titel oben (16), Abstand mit Titel zwischen den Diagrammen (22), Zeitachse unten (20)
+  const altTop = 16;
+  const gap = 22;
+  const panelH = Math.max(36, Math.floor((height - altTop - gap - 20) / 2));
 
   const panel = (top: number, vals: (number | null)[], min: number, max: number, unitTicks: (v: number) => number) => {
     const span = max - min || 1;
@@ -124,12 +126,11 @@ export default function TrackProfile({ track, units, onCursor }: { track: Track;
   const altMin = hasAlt ? Math.min(...alts) : 0;
   const altMax = hasAlt ? Math.max(...alts) : 1;
   const altLo = altMin - (altMax - altMin) * 0.05;
-  const altTop = 22;
   const A = panel(altTop, line.map((s) => s.altFt), altLo, altMax, (ft) => altVal(ft, units));
   const ktMax = Math.max(10, ...all.map((s) => s.kt)) * 1.05;
-  const spdTop = altTop + panelH + gap + 16;
+  const spdTop = altTop + panelH + gap;
   const S = panel(spdTop, line.map((s) => s.kt), 0, ktMax, (kt) => speedVal(kt, units));
-  const H = spdTop + panelH + 30;
+  const H = spdTop + panelH + 20;
 
   const tStep = TIME_STEPS.find((s) => (plotW / ((t1 - t0) / s)) >= 62) ?? TIME_STEPS[TIME_STEPS.length - 1];
   const tTicks: number[] = [];
@@ -179,11 +180,11 @@ export default function TrackProfile({ track, units, onCursor }: { track: Track;
       <div className="tp-readout" aria-live="polite">
         {cur ? (
           <>
-            <b>{fmtSec(cur.t)}</b> <span className="muted">{tzLabel()}</span> · Höhe <b>{altText(cur.altFt)}</b> · GS <b>{spdText(cur.kt)}</b>
+            <b>{fmtSec(cur.t)}</b> <span className="muted">{tzLabel()}</span> · <b>{altText(cur.altFt)}</b> · <b>{spdText(cur.kt)}</b>
             {near && <> · <span className="tp-dot" style={{ background: eventColor(near) }} />{eventName(near)}</>}
           </>
         ) : (
-          <span className="muted">Max. {maxAlt} · max. {maxSpd} – zum Ablesen ins Diagramm tippen oder ziehen</span>
+          <span className="muted">Max. {maxAlt} · {maxSpd} – zum Ablesen tippen oder ziehen</span>
         )}
       </div>
       <div
@@ -197,7 +198,7 @@ export default function TrackProfile({ track, units, onCursor }: { track: Track;
         onPointerLeave={(e) => e.pointerType === 'mouse' && clear()}
       >
         <svg width={w} height={H} role="img" aria-label={`Höhenprofil und Geschwindigkeit, ${fmtTime(t0)} bis ${fmtTime(t1)} ${tzLabel()}. Maximale Höhe ${maxAlt}, maximale Geschwindigkeit ${maxSpd}.`}>
-          <text x={pad.l} y={altTop - 8} className="tp-title">Höhe (GPS, {altUnit(units)} MSL)</text>
+          <text x={pad.l} y={altTop - 5} className="tp-title">Höhe (GPS, {altUnit(units)} MSL)</text>
           {hasAlt ? (
             <>
               {grid(A, (u) => (units.alt === 'm' ? u / 0.3048 : u), 'a')}
@@ -207,14 +208,14 @@ export default function TrackProfile({ track, units, onCursor }: { track: Track;
           ) : (
             <text x={pad.l + 4} y={altTop + panelH / 2} className="tp-tick">Keine Höhendaten im Track</text>
           )}
-          <text x={pad.l} y={spdTop - 8} className="tp-title">Geschwindigkeit über Grund ({speedUnit(units)})</text>
+          <text x={pad.l} y={spdTop - 5} className="tp-title">Geschwindigkeit über Grund ({speedUnit(units)})</text>
           {grid(S, (u) => (units.speed === 'kmh' ? u / 1.852 : u), 's')}
           <path d={S.d} className="tp-line" />
           {/* Zeitachse + Ereignisse */}
           {tTicks.map((t) => (
             <g key={t}>
               <line x1={x(t)} x2={x(t)} y1={spdTop + panelH} y2={spdTop + panelH + 4} className="tp-axis" />
-              <text x={x(t)} y={spdTop + panelH + 17} textAnchor="middle" className="tp-tick">{fmtTime(t)}</text>
+              <text x={x(t)} y={spdTop + panelH + 15} textAnchor="middle" className="tp-tick">{fmtTime(t)}</text>
             </g>
           ))}
           <line x1={pad.l} x2={pad.l + plotW} y1={spdTop + panelH} y2={spdTop + panelH} className="tp-axis" />
@@ -234,11 +235,17 @@ export default function TrackProfile({ track, units, onCursor }: { track: Track;
           )}
         </svg>
       </div>
-      <div className="tp-legend small muted">
-        <span><span className="tp-dot" style={{ background: EVENT_COLOR.takeoff }} />Start</span>
-        <span><span className="tp-dot" style={{ background: EVENT_COLOR.touch_and_go }} />Touch-and-Go</span>
-        <span><span className="tp-dot" style={{ background: EVENT_COLOR.landing }} />Landung</span>
-      </div>
+    </div>
+  );
+}
+
+/** Legende der Ereignis-Farben (Karte und Diagramm) */
+export function EventLegend({ className = '' }: { className?: string }) {
+  return (
+    <div className={`tp-legend small ${className}`}>
+      <span><span className="tp-dot" style={{ background: EVENT_COLOR.takeoff }} />Start</span>
+      <span><span className="tp-dot" style={{ background: EVENT_COLOR.touch_and_go }} />Touch-and-Go</span>
+      <span><span className="tp-dot" style={{ background: EVENT_COLOR.landing }} />Landung</span>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { exportGpx } from '../lib/export';
 import type { AppSettings } from '../lib/settings';
 import TrackMap from './TrackMap';
 import AircraftArt from './AircraftArt';
-import InstructorPicker from './InstructorPicker';
+import InstructorPicker, { addInstructor } from './InstructorPicker';
 import { checkEntry, setClock, shiftToDate } from '../lib/entryCheck';
 import { dateFromInput, parts, toDateInput, toTimeInput, tzLabel } from '../lib/time';
 
@@ -34,7 +34,7 @@ export function emptyEntry(settings: AppSettings): LogEntry {
   };
 }
 
-export default function EntryForm({ initial, settings, isNew = false, onClose }: { initial: LogEntry; settings: AppSettings; isNew?: boolean; onClose: (changed: boolean) => void }) {
+export default function EntryForm({ initial, settings, onSettings, isNew = false, onClose }: { initial: LogEntry; settings: AppSettings; onSettings: (s: AppSettings) => void; isNew?: boolean; onClose: (changed: boolean) => void }) {
   const [e, setE] = useState<LogEntry>(initial);
   const [track, setTrack] = useState<Track | null>(null);
   const [knownNames, setKnownNames] = useState<string[]>([]);
@@ -172,7 +172,7 @@ export default function EntryForm({ initial, settings, isNew = false, onClose }:
             <input list="name-list" value={e.pic} onChange={(ev) => set('pic', ev.target.value)} />
           </label>
           {e.role === 'DUAL' && (
-            <InstructorPicker value={e.instructor ?? ''} instructors={settings.instructors} onChange={(v) => set('instructor', v)} />
+            <InstructorPicker value={e.instructor ?? ''} instructors={settings.instructors} onChange={(v) => set('instructor', v)} onAdd={(i) => onSettings(addInstructor(settings, i))} />
           )}
           {e.role === 'FI' && (
             <label>
