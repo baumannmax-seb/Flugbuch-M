@@ -65,9 +65,15 @@ export default function App() {
       requestPersistentStorage();
     })();
     const unsub = recorder.subscribe(setRec);
+    // Zurück im Vordergrund: Flüge speichern, deren Speichern im Hintergrund gescheitert ist (iOS trennt dort die Datenbank)
+    const onVis = () => {
+      if (document.visibilityState === 'visible') recorder.retryPendingSaves();
+    };
+    document.addEventListener('visibilitychange', onVis);
     return () => {
       done = true;
       unsub();
+      document.removeEventListener('visibilitychange', onVis);
     };
   }, [recorder]);
 

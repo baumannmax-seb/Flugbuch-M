@@ -11,7 +11,7 @@
  */
 import { FlightDetector, type DetectorSnapshot, type GpsPoint } from './flightDetector';
 import { nearestAirfield } from './airfields';
-import { buildEntry, type Crew } from './recorder';
+import { buildFlights, type Crew } from './recorder';
 import { uid, type LogEntry, type Track } from './db';
 import type { AppSettings } from './settings';
 import { KT_PER_MS } from './geo';
@@ -162,18 +162,22 @@ export function parseTrackFile(text: string, name: string): ParsedTrack {
 
 export interface TrackAnalysis {
   snap: DetectorSnapshot;
+  /** erster Flug (bei nur einem Flug: der einzige) */
   entry: LogEntry;
+  /** ganze Strecke (für die Karte) */
   track: Track;
+  /** je Full-Stop mit neuem Start ein eigener Flug */
+  flights: { entry: LogEntry; track: Track }[];
 }
 
-/** Track durch die Flugerkennung schicken und Eintrag erzeugen */
+/** Track durch die Flugerkennung schicken und Einträge erzeugen */
 export function analyzeTrack(parsed: ParsedTrack, settings: AppSettings, reg: string, crew: Crew | undefined, fileName: string): TrackAnalysis {
   const d = new FlightDetector({ ...settings.detector, fieldElevationFt: (lat, lon) => nearestAirfield(lat, lon, 3000)?.field.elevFt ?? null });
   for (const p of parsed.points) d.push(p);
   d.finish();
   const snap = d.snapshot();
   const trackId = uid();
-  const entry = buildEntry(snap, parsed.points, trackId, reg, settings, crew);
-  entry.remarks = [`Importiert aus ${fileName} (${parsed.format})`, entry.remarks].filter(Boolean).join(' · ');
-  return { snap, entry, track: { id: trackId, points: parsed.points, events: snap.events } };
+  const flights = buildFlights(snap, parsed.points, trackId, reg, settings, crew);
+  for (const { entry } of flights) entry.remarks = [`Importiert aus ${fileName} (${parsed.format})`, entry.remarks].filter(Boolean).join(' · ');
+  return { snap, entry: flights[0].entry, track: { id: trackId, points: parsed.points, events: snap.events }, flights };
 }

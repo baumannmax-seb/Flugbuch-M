@@ -524,3 +524,33 @@ details.advanced > summary { cursor: pointer; list-style: revert; }
 .onboarding-steps span.on { background: var(--ink); }
 .onboarding-actions { margin-top: auto; padding-top: 18px; display: flex; gap: 10px; }
 .onboarding-actions button { flex: 1; min-height: 52px; }
+
+/* ---------- Flugweg: Vollbild-Karte + Höhen-/Geschwindigkeitsdiagramm ---------- */
+.mini-map-wrap { position: relative; }
+.map-full-btn {
+  position: absolute; top: 8px; right: 8px; z-index: 500; min-width: 44px; min-height: 44px; padding: 0;
+  font-size: 22px; line-height: 1; background: var(--paper); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 6px;
+}
+.track-full {
+  position: fixed; inset: 0; z-index: 1200; display: flex; flex-direction: column; background: var(--paper);
+  padding: var(--safe-top) 0 var(--safe-bottom);
+}
+.track-full-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-bottom: 1.5px solid var(--rule-soft); }
+.track-full-head b { font-size: 20px; }
+.track-full-map { flex: 1; min-height: 200px; }
+.track-profile { padding: 6px 12px 8px; border-top: 1.5px solid var(--rule-soft); }
+.tp-readout { font-size: 14px; min-height: 38px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.tp-plot { touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.tp-plot svg { display: block; }
+.tp-title { font-size: 12px; font-weight: 600; fill: var(--ink-2); }
+.tp-tick { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.tp-grid { stroke: var(--rule-soft); stroke-width: 1; }
+.tp-axis { stroke: var(--muted); stroke-width: 1; }
+.tp-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.tp-area { fill: var(--ink); opacity: 0.1; }
+.tp-event { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.6; }
+.tp-event-dot { stroke: var(--paper); stroke-width: 2; }
+.tp-cursor { stroke: var(--ink); stroke-width: 1.5; }
+.tp-cursor-dot { fill: #1565c0; stroke: var(--paper); stroke-width: 2; }
+.tp-legend { display: flex; gap: 14px; flex-wrap: wrap; }
+.tp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
