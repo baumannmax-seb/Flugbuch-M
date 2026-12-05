@@ -10,7 +10,7 @@ Touch-and-Go und Full-Stop** – ohne etwas tippen zu müssen – und einem **Vo
 
 | Bereich | Was geht schon |
 |---|---|
-| **Flugbuch** | Einträge mit Datum, Kennzeichen, Muster, Von/Nach, Off-Block/Start/Landung/On-Block, Flug- & Blockzeit, Landungen, Touch-and-Gos, Funktion (PIC / Schulung mit **Fluglehrer** / als FI mit **Flugschüler**), Bemerkungen. Suche, manuelle Einträge, Bearbeiten, Flugweg-Karte im Vollbild mit Höhen- und Geschwindigkeitsdiagramm (antippen → Zeitstempel, Werte und Position auf der Karte), CSV-Export (Excel), GPX-Export je Flug |
+| **Flugbuch** | Einträge mit Datum, Kennzeichen, Muster, Von/Nach, Off-Block/Start/Landung/On-Block, Flug- & Blockzeit, Landungen, Touch-and-Gos, Funktion (PIC / Schulung mit **Fluglehrer** / als FI mit **Flugschüler**), Bemerkungen. Suche, manuelle Einträge, Bearbeiten, GPS-Track (KML z. B. aus b4takeoff, GPX, IGC) nachträglich an manuelle/importierte Flüge anhängen – mit Vergleich und Übernahme der erkannten Zeiten, Flugweg-Karte im Vollbild mit Höhen- und Geschwindigkeitsdiagramm (antippen → Zeitstempel, Werte und Position auf der Karte), CSV-Export (Excel), GPX-Export je Flug |
 | **Startbildschirm** | Flugzeug, Gesamtzeiten, Passagier-Gültigkeit (3 Ldg/90 Tage), Stunden im Jahr, Tage seit letztem Flug, letzte Flüge und „Flug starten“ im Daumenbereich |
 | **GPS-Track-Import** | Flightradar24 (KML/CSV), GPX (SkyDemon, ForeFlight, Garmin …), IGC-Logger: Track läuft durch die Flugerkennung (Start, Landungen, T&G, Off-/On-Block, Plätze) und wird mit Strecke eingetragen |
 | **Einheiten** | kt/NM oder km/h/km, ft/fpm oder m/m/s – in den Einstellungen oder per Tipp auf GS/ALT im Navi |

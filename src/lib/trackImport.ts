@@ -181,3 +181,61 @@ export function analyzeTrack(parsed: ParsedTrack, settings: AppSettings, reg: st
   for (const { entry } of flights) entry.remarks = [`Importiert aus ${fileName} (${parsed.format})`, entry.remarks].filter(Boolean).join(' · ');
   return { snap, entry: flights[0].entry, track: { id: trackId, points: parsed.points, events: snap.events }, flights };
 }
+
+export interface TrackForEntry {
+  /** Strecke (bei mehreren Flügen in der Datei: der zum Eintrag passende) */
+  track: Track;
+  /** aus der Strecke erkannte Werte (Zeiten, Landungen, Plätze) */
+  detected: LogEntry;
+  /** Anzahl erkannter Flüge in der Datei */
+  flightsInFile: number;
+  /** Datei passt zeitlich nicht zum Eintrag (anderer Tag / keine Überschneidung) */
+  mismatch: boolean;
+}
+
+/**
+ * GPS-Track nachträglich zu einem vorhandenen (manuellen oder importierten) Eintrag:
+ * Track durch die Erkennung schicken, bei mehreren Flügen den zum Eintrag passenden wählen.
+ */
+export function trackForEntry(parsed: ParsedTrack, entry: LogEntry, settings: AppSettings): TrackForEntry {
+  const d = new FlightDetector({ ...settings.detector, fieldElevationFt: (lat, lon) => nearestAirfield(lat, lon, 3000)?.field.elevFt ?? null });
+  for (const p of parsed.points) d.push(p);
+  d.finish();
+  const flights = buildFlights(d.snapshot(), parsed.points, uid(), entry.aircraftReg, settings);
+  const a = entry.offBlock ?? entry.takeoff;
+  const b = entry.onBlock ?? entry.landing;
+  const span = (f: (typeof flights)[number]) => {
+    const pts = f.track.points;
+    return [f.entry.offBlock ?? pts[0].t, f.entry.onBlock ?? pts[pts.length - 1].t] as const;
+  };
+  const overlap = (f: (typeof flights)[number]) => {
+    if (a == null || b == null) return 0;
+    const [s, e] = span(f);
+    return Math.max(0, Math.min(b, e) - Math.max(a, s));
+  };
+  const distTo = (f: (typeof flights)[number]) => Math.abs((f.entry.takeoff ?? span(f)[0]) - (entry.takeoff ?? a ?? entry.date));
+  const best = [...flights].sort((x, y) => overlap(y) - overlap(x) || distTo(x) - distTo(y))[0];
+  const sameDay = new Date(best.track.points[0].t).toISOString().slice(0, 10) === new Date(entry.date).toISOString().slice(0, 10);
+  const mismatch = a != null && b != null ? overlap(best) === 0 : !sameDay;
+  return { track: best.track, detected: best.entry, flightsInFile: flights.length, mismatch };
+}
+
+/** Erkannte Werte in den Eintrag übernehmen (Zeiten, Landungen, Plätze, T&G-Zeiten in der Bemerkung) */
+export function applyTrackValues(e: LogEntry, det: LogEntry): LogEntry {
+  const tg = det.remarks.match(/\d+× Touch-and-Go[^·]*/)?.[0]?.trim();
+  return {
+    ...e,
+    date: det.date,
+    offBlock: det.offBlock,
+    takeoff: det.takeoff,
+    landing: det.landing,
+    onBlock: det.onBlock,
+    flightMin: det.flightMin,
+    blockMin: det.blockMin,
+    landings: det.landings,
+    touchAndGos: det.touchAndGos,
+    from: det.from || e.from,
+    to: det.to || e.to,
+    remarks: tg && !e.remarks.includes('Touch-and-Go') ? [e.remarks, tg].filter(Boolean).join(' · ') : e.remarks,
+  };
+}

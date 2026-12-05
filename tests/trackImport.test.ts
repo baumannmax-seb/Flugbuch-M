@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildScenario } from '../src/lib/simulator';
-import { analyzeTrack, parseTrackFile } from '../src/lib/trackImport';
+import { analyzeTrack, applyTrackValues, parseTrackFile, trackForEntry } from '../src/lib/trackImport';
+import type { LogEntry } from '../src/lib/db';
 import { DEFAULT_APP_SETTINGS } from '../src/lib/settings';
 
 // Testdaten: simulierte Platzrunde mit Touch-and-Go, in verschiedene Formate geschrieben
@@ -60,4 +61,35 @@ describe('GPS-Track-Import', () => {
       expect(new Date(a.entry.date).getUTCDate()).toBe(1);
     });
   }
+});
+
+describe('GPS-Track nachträglich zu einem Eintrag', () => {
+  // b4takeoff-Format: gx:Track mit <when> und <gx:coord> abwechselnd, Leerzeichen nach den Koordinaten
+  const b4t = `<kml xmlns:gx="http://www.google.com/kml/ext/2.2"><Document><Placemark><gx:Track><altitudeMode>absolute</altitudeMode>\n${pts
+    .map((p) => `<when>${iso(p.t).replace('.000Z', '+00:00')}</when>\n<gx:coord>${p.lon.toFixed(6)} ${p.lat.toFixed(6)} ${Math.round(p.alt ?? 0)}</gx:coord> `)
+    .join('\n')}\n</gx:Track></Placemark></Document></kml>`;
+  const manual: LogEntry = {
+    id: 'm1', date: Date.UTC(2026, 5, 1, 12), aircraftReg: 'D-MCJD', aircraftType: '', from: 'EDFE', to: 'EDFE',
+    offBlock: null, takeoff: null, landing: null, onBlock: null, flightMin: 10, blockMin: 15, landings: 1, touchAndGos: 0,
+    pic: 'Ich', role: 'PIC', remarks: 'Platzrunden', createdAt: 0, source: 'manual',
+  };
+
+  it('erkennt den Flug und übernimmt Zeiten, Landungen und T&G-Zeiten', () => {
+    const r = trackForEntry(parseTrackFile(b4t, '14.11.2026_EDFE_EDFE.kml'), manual, DEFAULT_APP_SETTINGS);
+    expect(r.mismatch).toBe(false);
+    expect(r.detected.takeoff).not.toBeNull();
+    const e = applyTrackValues(manual, r.detected);
+    expect(e.id).toBe('m1');
+    expect(e.pic).toBe('Ich');
+    expect(e.landings).toBe(2);
+    expect(e.touchAndGos).toBe(1);
+    expect(e.remarks).toMatch(/^Platzrunden · 1× Touch-and-Go \(UTC\): \d\d:\d\d$/);
+  });
+
+  it('warnt, wenn der Track nicht zum Eintrag passt', () => {
+    const r = trackForEntry(parseTrackFile(b4t, 'x.kml'), { ...manual, date: Date.UTC(2026, 5, 3, 12) }, DEFAULT_APP_SETTINGS);
+    expect(r.mismatch).toBe(true);
+    const withTimes = { ...manual, offBlock: Date.UTC(2026, 5, 1, 15), takeoff: Date.UTC(2026, 5, 1, 15, 5), landing: Date.UTC(2026, 5, 1, 15, 30), onBlock: Date.UTC(2026, 5, 1, 15, 35) };
+    expect(trackForEntry(parseTrackFile(b4t, 'x.kml'), withTimes, DEFAULT_APP_SETTINGS).mismatch).toBe(true);
+  });
 });
