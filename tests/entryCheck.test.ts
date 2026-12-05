@@ -47,7 +47,7 @@ describe('Plausibilität', () => {
     const w = checkEntry({ ...base(), aircraftReg: '', touchAndGos: 3, landings: 2, flightMin: 80, blockMin: 60, role: 'DUAL' });
     expect(w.join(' ')).toMatch(/Kennzeichen fehlt/);
     expect(w.join(' ')).toMatch(/Mehr Touch-and-Gos/);
-    expect(w.join(' ')).toMatch(/länger als die Blockzeit/);
+    expect(w.join(' ')).toMatch(/Betriebszeit .* ist länger als die Flugzeit/);
     expect(w.join(' ')).toMatch(/Fluglehrer fehlt/);
   });
   it('ist bei einem vollständigen Eintrag still', () => {

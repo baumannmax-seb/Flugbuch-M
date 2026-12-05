@@ -139,7 +139,8 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
                     <tr><td>Strecke</td><td>{e.from || '?'} → {e.to || '?'}</td><td>{pending.detected.from || '?'} → {pending.detected.to || '?'}</td></tr>
                     <tr><td>Block</td><td>{fmtTime(e.offBlock)}–{fmtTime(e.onBlock)}</td><td>{fmtTime(pending.detected.offBlock)}–{fmtTime(pending.detected.onBlock)}</td></tr>
                     <tr><td>Start–Landung</td><td>{fmtTime(e.takeoff)}–{fmtTime(e.landing)}</td><td>{fmtTime(pending.detected.takeoff)}–{fmtTime(pending.detected.landing)}</td></tr>
-                    <tr><td>Flugzeit</td><td>{fmtDur(e.flightMin * 60000)}</td><td>{fmtDur(pending.detected.flightMin * 60000)}</td></tr>
+                    <tr><td>Flugzeit</td><td>{fmtDur(e.blockMin * 60000)}</td><td>{fmtDur(pending.detected.blockMin * 60000)}</td></tr>
+                    <tr><td>Betriebszeit</td><td>{fmtDur(e.flightMin * 60000)}</td><td>{fmtDur(pending.detected.flightMin * 60000)}</td></tr>
                     <tr><td>Landungen</td><td>{e.landings}{e.touchAndGos ? ` (${e.touchAndGos} T&G)` : ''}</td><td>{pending.detected.landings}{pending.detected.touchAndGos ? ` (${pending.detected.touchAndGos} T&G)` : ''}</td></tr>
                   </tbody>
                 </table>
@@ -234,12 +235,12 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
           ))}
         </div>
         <div className="grid2 grid4-wide">
-          <label>Flugzeit (min)<input type="number" min={0} value={e.flightMin} onChange={(ev) => set('flightMin', Number(ev.target.value))} /></label>
-          <label>Blockzeit (min)<input type="number" min={0} value={e.blockMin} onChange={(ev) => set('blockMin', Number(ev.target.value))} /></label>
+          <label>Flugzeit (min)<input type="number" min={0} value={e.blockMin} onChange={(ev) => set('blockMin', Number(ev.target.value))} /></label>
+          <label>Betriebszeit (min)<input type="number" min={0} value={e.flightMin} onChange={(ev) => set('flightMin', Number(ev.target.value))} /></label>
           <label>Landungen<input type="number" min={0} value={e.landings} onChange={(ev) => set('landings', Number(ev.target.value))} /></label>
           <label>davon T&G<input type="number" min={0} value={e.touchAndGos} onChange={(ev) => set('touchAndGos', Number(ev.target.value))} /></label>
         </div>
-        <p className="small muted" style={{ marginTop: -4 }}>Flugzeit {fmtDuration(e.flightMin * 60000)} h · Blockzeit {fmtDuration(e.blockMin * 60000)} h</p>
+        <p className="small muted" style={{ marginTop: -4 }}>Flugzeit {fmtDuration(e.blockMin * 60000)} h (Off-/On-Block) · Betriebszeit {fmtDuration(e.flightMin * 60000)} h (Start–Landung)</p>
         <div className="grid2">
           <label>
             PIC / Pilot

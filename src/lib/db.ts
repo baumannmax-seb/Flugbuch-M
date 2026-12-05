@@ -12,7 +12,9 @@ export interface LogEntry {
   takeoff: number | null;
   landing: number | null;
   onBlock: number | null;
-  flightMin: number; // Flugzeit in Minuten
+  /** Betriebszeit in Minuten: Start bis Landung (reine Zeit in der Luft) */
+  flightMin: number;
+  /** Flugzeit in Minuten nach EASA / b4takeoff: Off-Block bis On-Block (umgangssprachlich Blockzeit) */
   blockMin: number;
   landings: number;
   touchAndGos: number;

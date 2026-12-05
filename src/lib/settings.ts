@@ -17,7 +17,7 @@ export const CLASS_LABEL: Record<AircraftClass, string> = { UL: 'UL', SEP: 'SEP 
 
 /** Flugbuch-Regeln */
 export interface LogbookCfg {
-  /** Was als „Flugzeit“ in Summen zählt: Blockzeit (EASA FCL.010: erstes Rollen bis Stillstand) oder Start bis Landung */
+  /** Was in Summen zählt – immer „block“: Flugzeit nach EASA FCL.010 / b4takeoff (erstes Rollen bis Stillstand). „airborne“ nur noch aus alten Einstellungen */
   timeBasis: 'block' | 'airborne';
   /** Zeiten in UTC (EASA-Standard) oder Ortszeit anzeigen und eingeben */
   utc: boolean;
@@ -84,7 +84,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 
 export async function loadSettings(): Promise<AppSettings> {
   const s = await db.get<AppSettings>('settings');
-  return { ...DEFAULT_APP_SETTINGS, ...s, detector: { ...DEFAULT_SETTINGS, ...(s?.detector ?? {}) }, units: { ...DEFAULT_UNITS, ...(s?.units ?? {}) }, mapShow: { ...DEFAULT_MAP_SHOW, ...(s?.mapShow ?? {}) }, logbook: { ...DEFAULT_LOGBOOK, ...(s?.logbook ?? {}) } };
+  return { ...DEFAULT_APP_SETTINGS, ...s, detector: { ...DEFAULT_SETTINGS, ...(s?.detector ?? {}) }, units: { ...DEFAULT_UNITS, ...(s?.units ?? {}) }, mapShow: { ...DEFAULT_MAP_SHOW, ...(s?.mapShow ?? {}) }, logbook: { ...DEFAULT_LOGBOOK, ...(s?.logbook ?? {}), timeBasis: 'block' } };
 }
 
 export function saveSettings(s: AppSettings) {

@@ -38,7 +38,7 @@ export default function RecordingPanel({ recorder, rec, settings, onOpenNav }: {
       <p className="serif" style={{ fontSize: 34, fontWeight: 700, margin: '0 0 6px' }}>{s ? (s.takeoffPending ? 'Startlauf …' : PHASE_TXT[s.phase]) : '–'}</p>
       {rec.info && <div className="info-note" role="status">✓ {rec.info}</div>}
       <div className="kpis">
-        <div className="kpi"><div className="v">{fmtDuration(s?.airborneMs ?? 0)}</div><div className="l">Flugzeit</div></div>
+        <div className="kpi"><div className="v">{fmtDuration(s?.airborneMs ?? 0)}</div><div className="l">Betriebszeit</div></div>
         <div className="kpi"><div className="v">{s?.landings ?? 0}</div><div className="l">Landungen</div></div>
         <div className="kpi"><div className="v">{s?.touchAndGos ?? 0}</div><div className="l">Touch&Go</div></div>
       </div>

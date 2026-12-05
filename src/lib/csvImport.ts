@@ -40,8 +40,8 @@ export const FIELD_LABELS: Record<FieldKey, string> = {
   takeoff: 'Startzeit',
   landing: 'Landezeit',
   onBlock: 'On-Block-Zeit',
-  flightTime: 'Flugzeit (Dauer)',
-  blockTime: 'Blockzeit (Dauer)',
+  blockTime: 'Flugzeit (Off-/On-Block, Dauer)',
+  flightTime: 'Betriebszeit (Start–Landung, Dauer)',
   landings: 'Landungen (Tag / gesamt)',
   landingsNight: 'Landungen Nacht',
   touchAndGos: 'Touch-and-Go',
@@ -68,8 +68,10 @@ const SYNONYMS: [FieldKey, string[]][] = [
   ['takeoff', ['startzeit', 'takeoff', 'takeofftime', 'takeoffzeit', 'departuretime', 'deptime', 'abflugzeit', 'zeitstart', 'startuhrzeit', 'offtime', 'tkof']],
   ['landing', ['landezeit', 'landingtime', 'arrivaltime', 'arrtime', 'ankunftszeit', 'zeitlandung', 'landeuhrzeit', 'ontime', 'ldgtime']],
   ['dualTime', ['dual', 'dualtime', 'schulung', 'schulungszeit', 'doppelsteuer', 'ausbildung', 'zeitschulung']],
-  ['flightTime', ['flugzeit', 'flighttime', 'airtime', 'totaltime', 'totalflighttime', 'gesamtflugzeit', 'gesamtzeit', 'dauer', 'duration', 'flugdauer', 'total', 'zeit', 'time', 'flightduration', 'totaltimeofflight']],
-  ['blockTime', ['blockzeit', 'blocktime', 'blockdauer']],
+  // Begriffe nach EASA / b4takeoff: „Flugzeit“ = Off-Block bis On-Block (umgangssprachlich Blockzeit),
+  // „Betriebszeit“ = Start bis Landung (reine Zeit in der Luft)
+  ['flightTime', ['betriebszeit', 'airtime', 'airbornetime', 'luftzeit', 'zeitinderluft', 'startlandung']],
+  ['blockTime', ['flugzeit', 'blockzeit', 'blocktime', 'blockdauer', 'flighttime', 'totaltime', 'totalflighttime', 'gesamtflugzeit', 'gesamtzeit', 'dauer', 'duration', 'flugdauer', 'total', 'zeit', 'time', 'flightduration', 'totaltimeofflight']],
   ['landingsNight', ['landungennacht', 'nachtlandungen', 'landingsnight', 'nightlandings', 'ldgnight']],
   ['touchAndGos', ['touchandgo', 'touchandgos', 'tg', 'touchgo', 'aufsetzer', 'durchstarts']],
   ['landings', ['landungen', 'landings', 'landungentag', 'tageslandungen', 'landingsday', 'daylandings', 'ldg', 'ldgs', 'anzahllandungen', 'landung', 'landingcount', 'starts', 'startslandungen']],
@@ -181,6 +183,17 @@ export function autoMap(headers: string[], rows: string[][] = []): Mapping {
     if (k === 'landings' && looksClock(i)) k = 'landing';
     if (k && m[k] === undefined) m[k] = i;
   });
+  // Exporte älterer Platzrunde-Versionen (und manche Apps) haben „Flugzeit“ UND „Blockzeit“:
+  // dort ist „Flugzeit“ die Zeit Start–Landung
+  if (m.flightTime === undefined) {
+    const ni = headers.map(norm);
+    const fz = ni.findIndex((n) => n.startsWith('flugzeit'));
+    const bz = ni.findIndex((n) => n.startsWith('blockzeit'));
+    if (fz >= 0 && bz >= 0) {
+      m.flightTime = fz;
+      m.blockTime = bz;
+    }
+  }
   return m;
 }
 
@@ -298,7 +311,7 @@ export function buildEntries(p: ParsedCsv, map: Mapping, opts: { durationUnit: '
     if (flightMin == null && blockMin != null) flightMin = blockMin;
     if (blockMin == null && flightMin != null) blockMin = flightMin;
     if (flightMin == null) {
-      skipped.push({ row: rowNo, reason: 'keine Flugzeit und keine Start-/Landezeit' });
+      skipped.push({ row: rowNo, reason: 'keine Flugzeit und keine Uhrzeiten' });
       return;
     }
     const instructor = get(r, 'instructor');

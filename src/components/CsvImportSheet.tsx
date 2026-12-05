@@ -31,7 +31,7 @@ export default function CsvImportSheet({ existing, defaultPic, defaultUtc, onClo
   const existingKeys = useMemo(() => new Set(existing.map(dupKey)), [existing]);
   const toImport = result ? result.entries.filter((e) => !skipDups || !existingKeys.has(dupKey(e))) : [];
   const dups = result ? result.entries.length - toImport.length : 0;
-  const totalMin = toImport.reduce((s, e) => s + e.flightMin, 0);
+  const totalMin = toImport.reduce((s, e) => s + (e.blockMin || e.flightMin), 0);
 
   const doImport = async () => {
     setBusy(true);
@@ -110,7 +110,7 @@ export default function CsvImportSheet({ existing, defaultPic, defaultUtc, onClo
               <h2>Vorschau</h2>
               {result.entries.slice(0, 4).map((e) => (
                 <div key={e.id} className="small" style={{ padding: '4px 0', borderBottom: '1px solid var(--line)' }}>
-                  <b>{fmtDate(e.date)}</b> {e.from || '?'} → {e.to || '?'} · {e.aircraftReg} {e.aircraftType} · {fmtTime(e.takeoff)}–{fmtTime(e.landing)} · <b>{fmtDuration(e.flightMin * 60000)}</b> · {e.landings} Ldg
+                  <b>{fmtDate(e.date)}</b> {e.from || '?'} → {e.to || '?'} · {e.aircraftReg} {e.aircraftType} · {fmtTime(e.takeoff)}–{fmtTime(e.landing)} · <b>{fmtDuration((e.blockMin || e.flightMin) * 60000)}</b> · {e.landings} Ldg
                   {e.role === 'DUAL' && ` · FI ${e.instructor ?? ''}`}
                 </div>
               ))}

@@ -83,13 +83,10 @@ export default function SettingsView({
         <div className="settings-grid">
           <div className="card">
             <h2>Flugbuch</h2>
-            <div className="small muted" style={{ marginBottom: 6 }}>Flugzeit in Summen und Auswertung</div>
-            <div className="chips">
-              <button className={settings.logbook.timeBasis === 'block' ? 'on' : ''} onClick={() => onChange({ ...settings, logbook: { ...settings.logbook, timeBasis: 'block' } })}>Blockzeit (EASA)</button>
-              <button className={settings.logbook.timeBasis === 'airborne' ? 'on' : ''} onClick={() => onChange({ ...settings, logbook: { ...settings.logbook, timeBasis: 'airborne' } })}>Start bis Landung</button>
-            </div>
-            <p className="small muted">
-              Nach EASA (FCL.010) zählt bei Flugzeugen die Zeit vom ersten Rollen zum Start bis zum Stillstand nach der Landung. Fehlt bei einem Flug die Blockzeit, wird die Zeit Start–Landung genommen.
+            <p className="small muted" style={{ marginTop: 0 }}>
+              Begriffe wie in b4takeoff und nach EASA (FCL.010): <b>Flugzeit</b> = vom ersten Rollen (Off-Block) bis zum Stillstand nach der
+              Landung (On-Block), umgangssprachlich „Blockzeit“ – sie zählt in allen Summen. <b>Betriebszeit</b> = reine Zeit in der Luft vom
+              Abheben bis zum Aufsetzen. Fehlt bei einem Flug die Flugzeit, wird die Betriebszeit genommen.
             </p>
             <div className="small muted" style={{ marginBottom: 6 }}>Uhrzeiten</div>
             <div className="chips">

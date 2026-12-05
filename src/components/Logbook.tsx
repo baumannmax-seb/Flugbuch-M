@@ -108,7 +108,7 @@ export default function Logbook({
                   </div>
                   <div className="time">{fmtDuration(entryMinutes(e, basis) * 60000)}</div>
                   <div className="meta">
-                    {fmtDate(flightTime(e))} · {fmtTime(e.takeoff)}–{fmtTime(e.landing)} · {e.aircraftReg || '—'}
+                    {fmtDate(flightTime(e))} · {fmtTime(e.offBlock ?? e.takeoff)}–{fmtTime(e.onBlock ?? e.landing)} · {e.aircraftReg || '—'}
                     {e.role === 'DUAL' && ` · mit ${e.instructor || 'FI'}`}
                     {e.role === 'FI' && ` · als FI${e.student ? ` (${e.student})` : ''}`}
                     {e.role === 'PAX' && ' · Mitflug (zählt nicht)'}
