@@ -12,6 +12,7 @@ import { watchLocation } from './native';
 import { fmtTime } from './time';
 import { distance, KT_PER_MS } from './geo';
 import type { Track } from './db';
+import type { Draft } from './drafts';
 
 export interface RecorderState {
   active: boolean;
@@ -110,6 +111,10 @@ export class Recorder {
                 /* nur Anzeige */
               }
             }
+          } else if (worthKeeping(s.points, this.getSettings().detector)) {
+            // ohne erkannten Start nicht verwerfen, sondern als Entwurf behalten
+            const draft: Draft = { id: s.id, points: s.points, aircraftReg: s.aircraftReg, crew: s.crew, savedAt: Date.now() };
+            await db.set(`draft:${draft.id}`, draft);
           }
         }
         await db.del(key);
@@ -314,6 +319,12 @@ export class Recorder {
             /* Anzeige-Aktualisierung darf das Speichern nicht scheitern lassen */
           }
         }
+      } else if (this.state.source === 'gps' && worthKeeping(this.state.points, this.getSettings().detector)) {
+        // Kein Start erkannt, aber das Gerät war in Fahrt: Aufzeichnung als Entwurf behalten statt verwerfen –
+        // ein übersehener Start (GPS-Lücke, flacher Steigflug) darf keinen Flug kosten
+        const draft: Draft = { id: this.sessionId, points: this.state.points, aircraftReg: this.aircraftReg, crew: this.crew, savedAt: Date.now() };
+        await withRetry(() => db.set(`draft:${draft.id}`, draft));
+        info = DRAFT_INFO;
       }
       await clearActive().catch(() => {});
     } catch (e) {
@@ -350,6 +361,23 @@ export class Recorder {
       this.emit({ savedEntryId, savedEntryIds, info: savedEntryId ? 'Etappe gespeichert – die Aufzeichnung läuft weiter für die nächste Etappe.' : info });
     }
   }
+}
+
+const DRAFT_INFO = 'Kein Start erkannt – die Aufzeichnung ist als Entwurf gesichert. Sie zählt erst im Flugbuch, wenn du sie als Flug einträgst.';
+
+/**
+ * Lohnt es, eine Aufzeichnung ohne erkannten Start als Entwurf zu behalten? Ja, sobald das Gerät
+ * erkennbar in Fahrt war (mehrere hinreichend genaue Punkte über der Landegeschwindigkeit). Kurz
+ * gestartet und wieder beendet, ohne sich zu bewegen, ergibt keinen Entwurf.
+ */
+export function worthKeeping(points: GpsPoint[], s: { landingKt: number; maxAccuracyM: number }): boolean {
+  const kt = pointSpeedsKt(points);
+  let fast = 0;
+  for (let i = 0; i < points.length; i++) {
+    const acc = points[i].acc;
+    if ((acc == null || acc <= s.maxAccuracyM) && kt[i] >= s.landingKt && ++fast >= 5) return true;
+  }
+  return false;
 }
 
 /** Pausen zwischen den Speicherversuchen (ms) – in Tests verkürzbar */

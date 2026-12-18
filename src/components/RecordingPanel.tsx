@@ -50,6 +50,9 @@ export default function RecordingPanel({ recorder, rec, settings, onOpenNav }: {
       {rec.error && <div className="err" role="alert">{rec.error}</div>}
       <div className="fly-spacer" />
       <div className="fly-action">
+        {confirmStop && s && s.takeoffs === 0 && rec.source === 'gps' && (
+          <p className="small info-note" style={{ margin: '0 0 8px' }}>Noch kein Start erkannt. Beim Beenden bleibt die Aufzeichnung als Entwurf erhalten – du kannst sie danach auf der Übersicht prüfen und als Flug eintragen.</p>
+        )}
         {confirmStop ? (
           <div className="row">
             <button className="action-btn secondary" onClick={() => setConfirmStop(false)}>Weiter aufzeichnen</button>

@@ -1,4 +1,5 @@
 import type { LogEntry } from '../lib/db';
+import type { Draft } from '../lib/drafts';
 import type { AppSettings } from '../lib/settings';
 import { fmtDate, fmtDuration, fmtTime } from '../lib/geo';
 import { classesInUse, classOf, entryMinutes, flightTime, paxCurrency, totals } from '../lib/stats';
@@ -28,6 +29,8 @@ export default function Home({
   onOpenNav,
   lastBackup,
   onBackup,
+  drafts = [],
+  onOpenDraft,
 }: {
   entries: LogEntry[];
   settings: AppSettings;
@@ -40,6 +43,9 @@ export default function Home({
   onOpenNav: () => void;
   lastBackup: number | null;
   onBackup: () => void;
+  /** Aufzeichnungen ohne erkannten Start, die noch geprüft werden müssen */
+  drafts?: Draft[];
+  onOpenDraft?: (d: Draft) => void;
 }) {
   const [savedDismissed, setSavedDismissed] = useState(false);
   // neuer gespeicherter Flug → Hinweis wieder zeigen
@@ -88,9 +94,14 @@ export default function Home({
       )}
       {rec.error && <div className="err" role="alert">{rec.error}</div>}
       {rec.info && !savedEntry && !rec.error && <div className="info-note" role="status">{rec.info}</div>}
-      {rec.snap && !rec.savedEntryId && !rec.error && rec.snap.takeoffs === 0 && !savedDismissed && (
-        <div className="err">Letzte Aufzeichnung enthielt keinen Start – kein Eintrag angelegt.</div>
-      )}
+      {drafts.map((d) => (
+        <div key={d.id} className="backup-hint draft-hint" style={{ marginTop: 0, marginBottom: 8 }} role="status">
+          <span>
+            Aufzeichnung vom {fmtDate(d.points[0].t)}, {fmtTime(d.points[0].t)} ohne erkannten Start – noch nicht im Flugbuch.
+          </span>
+          <button onClick={() => onOpenDraft?.(d)}>Prüfen</button>
+        </div>
+      ))}
       {backupDue && (
         <div className="backup-hint" style={{ marginTop: 0, marginBottom: 8 }} role="status">
           <span>
