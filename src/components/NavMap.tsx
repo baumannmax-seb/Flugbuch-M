@@ -401,7 +401,7 @@ export default function NavMap({ recorder, rec, settings, onSettings, onClose }:
           <EndCountdown rec={rec} recorder={recorder} settings={settings} compact />
           {confirmStop && rec.active && (
             <div className="end-countdown compact" role="alertdialog" aria-label="Aufzeichnung beenden">
-              <span>Aufzeichnung beenden und Flug speichern?</span>
+              <span>{snap && snap.takeoffs === 0 && rec.source === 'gps' ? 'Noch kein Start erkannt – beenden und als Entwurf behalten?' : 'Aufzeichnung beenden und Flug speichern?'}</span>
               <button onClick={() => setConfirmStop(false)}>Nein</button>
               <button onClick={() => { setConfirmStop(false); recorder.stop(); }}>Ja, beenden</button>
             </div>

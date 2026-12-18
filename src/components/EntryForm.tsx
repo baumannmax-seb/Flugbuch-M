@@ -36,14 +36,32 @@ export function emptyEntry(settings: AppSettings): LogEntry {
   };
 }
 
-export default function EntryForm({ initial, settings, onSettings, isNew = false, onClose }: { initial: LogEntry; settings: AppSettings; onSettings: (s: AppSettings) => void; isNew?: boolean; onClose: (changed: boolean) => void }) {
+export default function EntryForm({
+  initial,
+  settings,
+  onSettings,
+  isNew = false,
+  initialPending,
+  onSaved,
+  onClose,
+}: {
+  initial: LogEntry;
+  settings: AppSettings;
+  onSettings: (s: AppSettings) => void;
+  isNew?: boolean;
+  /** schon gewählte Strecke (z. B. aus einem Entwurf), wird mit „Speichern“ angehängt */
+  initialPending?: TrackForEntry & { file: string };
+  /** nach erfolgreichem Speichern, vor dem Schließen (z. B. Entwurf entfernen); `trackAttached`: Strecke hängt am Eintrag */
+  onSaved?: (trackAttached: boolean) => Promise<void>;
+  onClose: (changed: boolean) => void;
+}) {
   const [e, setE] = useState<LogEntry>(initial);
   const [track, setTrack] = useState<Track | null>(null);
   const [knownNames, setKnownNames] = useState<string[]>([]);
   const [askDiscard, setAskDiscard] = useState(false);
   const [saveErr, setSaveErr] = useState<string | null>(null);
   /** nachträglich gewählter GPS-Track (wird erst mit „Speichern“ angehängt) */
-  const [pending, setPending] = useState<(TrackForEntry & { file: string }) | null>(null);
+  const [pending, setPending] = useState<(TrackForEntry & { file: string }) | null>(initialPending ?? null);
   const [trackErr, setTrackErr] = useState<string | null>(null);
   // eingetragene Flug-/Betriebszeit beim Übernehmen behalten (abgerechnete Hobbs-Zeit weicht oft vom Track ab)
   const [keepTimes, setKeepTimes] = useState(initial.blockMin > 0 || initial.flightMin > 0);
@@ -98,6 +116,8 @@ export default function EntryForm({ initial, settings, onSettings, isNew = false
     try {
       if (pending) await db.putTrack(pending.track);
       await db.putEntry({ ...e, ...(pending ? { trackId: pending.track.id } : {}), aircraftReg: e.aircraftReg.toUpperCase(), from: e.from.toUpperCase(), to: e.to.toUpperCase() });
+      // Aufräumen danach darf das gespeicherte Ergebnis nicht gefährden
+      await onSaved?.(!!pending).catch(() => {});
       onClose(true);
     } catch (err) {
       setSaveErr('Speichern fehlgeschlagen: ' + ((err as Error)?.name === 'QuotaExceededError' ? 'Gerätespeicher voll' : (err as Error)?.message ?? String(err)));

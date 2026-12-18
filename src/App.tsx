@@ -15,6 +15,8 @@ import NavMap from './components/NavMap';
 import RecIcon from './components/RecIcon';
 import Home from './components/Home';
 import EntryForm from './components/EntryForm';
+import DraftSheet from './components/DraftSheet';
+import { listDrafts, type Draft } from './lib/drafts';
 import { BrandMark, IconHome, IconBook, IconSliders, IconStats } from './components/Icons';
 
 type Tab = 'home' | 'log' | 'stats' | 'settings';
@@ -30,6 +32,8 @@ export default function App() {
   const [onboarding, setOnboarding] = useState(false);
   const [logMenu, setLogMenu] = useState(false);
   const [lastBackup, setLastBackup] = useState<number | null>(null);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [openDraft, setOpenDraft] = useState<Draft | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   // Zeitzone für alle Datums-/Uhrzeitanzeigen (UTC oder Ortszeit) – vor dem Rendern der Kinder setzen
@@ -76,6 +80,12 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVis);
     };
   }, [recorder]);
+
+  // Entwürfe (Aufzeichnungen ohne erkannten Start) nach dem Laden, nach jedem Aufzeichnungsende und auf der Übersicht neu lesen
+  const reloadDrafts = () => listDrafts().then(setDrafts, () => {});
+  useEffect(() => {
+    if (ready && !rec.active) reloadDrafts();
+  }, [ready, rec.active, rec.info, tab]);
 
   // Stand des letzten Backups für den Hinweis auf dem Startbildschirm
   useEffect(() => {
@@ -141,6 +151,8 @@ export default function App() {
             onOpenMap={() => setNavOpen(true)}
             onOpenNav={() => setNavOpen(true)}
             lastBackup={lastBackup}
+            drafts={drafts}
+            onOpenDraft={setOpenDraft}
             onBackup={async () => {
               try {
                 if (await exportBackup(settings)) setLastBackup(Date.now());
@@ -179,6 +191,20 @@ export default function App() {
           onClose={(changed) => {
             setEditEntry(null);
             if (changed) reloadEntries();
+          }}
+        />
+      )}
+      {openDraft && (
+        <DraftSheet
+          draft={openDraft}
+          settings={settings}
+          onSettings={updateSettings}
+          onClose={(changed) => {
+            setOpenDraft(null);
+            if (changed) {
+              reloadEntries();
+              reloadDrafts();
+            }
           }}
         />
       )}
